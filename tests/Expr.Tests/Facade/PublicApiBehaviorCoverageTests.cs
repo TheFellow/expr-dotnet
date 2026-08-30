@@ -170,32 +170,31 @@ public sealed class PublicApiBehaviorCoverageTests
     };
 
     [Fact]
-    public void Member_operand_cases_preserve_access_paths_and_required_payloads()
+    public void Member_operands_preserve_tagged_payloads_and_access_paths()
     {
         var method = typeof(string).GetMethod(nameof(string.ToUpper), Type.EmptyTypes)!;
         var member = typeof(string).GetProperty(nameof(string.Length))!;
         ExprMemberOperand[] operands =
         [
-            new ExprMemberOperand.Environment("environment"),
-            new ExprMemberOperand.ClrMember("length", member),
-            new ExprMemberOperand.ClrMethod("upper", method),
-            new ExprMemberOperand.Index("key", ["root", "key"]),
+            new ExprMemberOperand("environment", ExprMemberBindingKind.Environment),
+            new ExprMemberOperand("length", ExprMemberBindingKind.ClrMember, member),
+            new ExprMemberOperand("upper", ExprMemberBindingKind.ClrMethod, method),
+            new ExprMemberOperand("key", ExprMemberBindingKind.Index, path: ["root", "key"]),
         ];
 
-        Assert.Equal(["environment", "member", "method", "index"], operands.Select(MemberOperandCase));
-        Assert.Same(member, Assert.IsType<ExprMemberOperand.ClrMember>(operands[1]).Member);
-        Assert.Same(method, Assert.IsType<ExprMemberOperand.ClrMethod>(operands[2]).Method);
+        Assert.Equal(
+            [
+                ExprMemberBindingKind.Environment,
+                ExprMemberBindingKind.ClrMember,
+                ExprMemberBindingKind.ClrMethod,
+                ExprMemberBindingKind.Index,
+            ],
+            operands.Select(operand => operand.Kind));
+        Assert.Same(member, operands[1].Member);
+        Assert.Same(method, operands[2].Member);
         Assert.Equal(["root", "key"], operands[3].Path);
         Assert.Equal("root.key", operands[3].ToString());
     }
-
-    private static string MemberOperandCase(ExprMemberOperand operand) => operand switch
-    {
-        ExprMemberOperand.Environment => "environment",
-        ExprMemberOperand.ClrMember => "member",
-        ExprMemberOperand.ClrMethod => "method",
-        ExprMemberOperand.Index => "index",
-    };
 
     [Fact]
     public void Evaluation_options_reject_invalid_state_at_construction()

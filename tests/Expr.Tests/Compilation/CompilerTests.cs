@@ -176,10 +176,10 @@ public sealed class CompilerTests
             program.Bytecode);
         ExprMemberOperand[] members = [.. program.Constants.OfType<ExprMemberOperand>()];
         Assert.Equal(2, members.Length);
-        Assert.IsType<ExprMemberOperand.Environment>(members[0]);
-        Assert.NotNull(((ExprMemberOperand.Environment)members[0]).Member);
-        Assert.IsType<ExprMemberOperand.ClrMethod>(members[1]);
-        Assert.NotNull(((ExprMemberOperand.ClrMethod)members[1]).Method);
+        Assert.Equal(ExprMemberBindingKind.Environment, members[0].Kind);
+        Assert.NotNull(members[0].EnvironmentMember);
+        Assert.Equal(ExprMemberBindingKind.ClrMethod, members[1].Kind);
+        Assert.NotNull(members[1].Member);
     }
 
     [Fact]

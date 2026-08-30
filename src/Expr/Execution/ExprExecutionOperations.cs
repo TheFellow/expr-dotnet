@@ -55,17 +55,20 @@ internal static class ExprExecutionOperations
             throw Error($"cannot get {operand.Name} from nil");
         }
 
-        if (operand is ExprMemberOperand.Environment { Member: { } environmentMember })
+        if (operand.EnvironmentMember is ExprEnvironmentMember environmentMember)
         {
             return environmentMember.Accessor(target);
         }
 
-        return operand switch
+        return operand.Kind switch
         {
-            ExprMemberOperand.ClrMethod method => new BoundMethod(target, method.Method),
-            ExprMemberOperand.ClrMember member => ReadMember(target, member.Member),
-            ExprMemberOperand.Environment => FetchEnvironment(target, operand.Name),
-            ExprMemberOperand.Index => Fetch(target, operand.Name),
+            ExprMemberBindingKind.ClrMethod when operand.Member is MethodInfo method =>
+                new BoundMethod(target, method),
+            ExprMemberBindingKind.ClrMember when operand.Member is not null =>
+                ReadMember(target, operand.Member),
+            ExprMemberBindingKind.Environment => FetchEnvironment(target, operand.Name),
+            ExprMemberBindingKind.Index => Fetch(target, operand.Name),
+            _ => throw Error($"cannot get {operand.Name} from {TypeName(target)}"),
         };
     }
 

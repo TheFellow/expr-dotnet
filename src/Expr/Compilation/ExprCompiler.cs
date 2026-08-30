@@ -1220,16 +1220,21 @@ public static class ExprCompiler
         private ExprMemberOperand MemberOperand(ExprMemberBinding binding) => binding switch
         {
             ExprMemberBinding.Environment environment => EnvironmentOperand(environment),
-            ExprMemberBinding.ClrMember member => new ExprMemberOperand.ClrMember(member.Name, member.Member),
-            ExprMemberBinding.ClrMethod method => new ExprMemberOperand.ClrMethod(method.Name, method.Method),
-            ExprMemberBinding.Index index => new ExprMemberOperand.Index(index.Name),
+            ExprMemberBinding.ClrMember member =>
+                new ExprMemberOperand(member.Name, member.Kind, member.Member),
+            ExprMemberBinding.ClrMethod method =>
+                new ExprMemberOperand(method.Name, method.Kind, method.Method),
+            ExprMemberBinding.Index index => new ExprMemberOperand(index.Name, index.Kind),
         };
 
         private ExprMemberOperand EnvironmentOperand(ExprMemberBinding.Environment binding)
         {
             ExprEnvironmentMember? member = null;
             _ = configuration.Environment?.TryGetMember(binding.Name, out member);
-            return new ExprMemberOperand.Environment(binding.Name, member);
+            return new ExprMemberOperand(
+                binding.Name,
+                binding.Kind,
+                environmentMember: member);
         }
 
         private bool ParentIsNilCoalescing() => nodes.Count > 1 &&
