@@ -35,6 +35,17 @@ public sealed class ConfigurationTests
     }
 
     [Fact]
+    public void Expected_type_survives_unrelated_configuration_updates()
+    {
+        ExprConfiguration configured = ExprConfiguration.Default
+            .WithExpectedType(ExprTypes.Boolean, warnOnAny: true)
+            .WithOptimization(false);
+
+        Assert.Same(ExprTypes.Boolean, configured.ExpectedType);
+        Assert.False(configured.AllowAnyResult);
+    }
+
+    [Fact]
     public void Constant_function_must_be_registered()
     {
         Assert.Throws<ArgumentException>(() => ExprConfiguration.Default.WithConstantFunction("missing"));

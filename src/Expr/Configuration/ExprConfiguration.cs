@@ -154,7 +154,7 @@ public sealed class ExprConfiguration
     public ExprConfiguration WithExpectedType(ExprTypeDescriptor type, bool warnOnAny = false)
     {
         ArgumentNullException.ThrowIfNull(type);
-        return Copy(expectedType: new OptionalType(type), allowAnyResult: !warnOnAny);
+        return Copy(expectedType: type, allowAnyResult: !warnOnAny);
     }
 
     /// <summary>Returns a configuration with or without optimizer passes.</summary>
@@ -360,7 +360,7 @@ public sealed class ExprConfiguration
         IReadOnlyList<IExprSemanticPatcher>? patchers = null) => new(
             environment ?? Environment,
             strict ?? Strict,
-            expectedType?.Value ?? ExpectedType,
+            expectedType is ExprTypeDescriptor suppliedExpectedType ? suppliedExpectedType : ExpectedType,
             allowAnyResult ?? AllowAnyResult,
             optimize ?? Optimize,
             shortCircuit ?? ShortCircuit,
@@ -417,5 +417,5 @@ public sealed class ExprConfiguration
     private static IReadOnlySet<string> SnapshotNames(IEnumerable<string> names) =>
         new ReadOnlySet<string>(new HashSet<string>(names, StringComparer.Ordinal));
 
-    private sealed record OptionalType(ExprTypeDescriptor Value);
+    private union OptionalType(ExprTypeDescriptor);
 }
