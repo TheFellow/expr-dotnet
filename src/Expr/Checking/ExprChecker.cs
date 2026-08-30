@@ -214,7 +214,7 @@ public sealed class ExprChecker
         {
             annotations[node] = new ExprNodeSemantics(
                 member.Type,
-                member: new ExprMemberBinding(node.Name, ExprMemberBindingKind.Environment));
+                member: new ExprMemberBinding.Environment(node.Name));
             return member.Type;
         }
 
@@ -234,7 +234,7 @@ public sealed class ExprChecker
                 ExprTypeDescriptor type = MethodType(methods[0]);
                 annotations[node] = new ExprNodeSemantics(
                     type,
-                    member: new ExprMemberBinding(node.Name, ExprMemberBindingKind.ClrMethod, methods[0]));
+                    member: new ExprMemberBinding.ClrMethod(node.Name, methods[0]));
                 return type;
             }
         }
@@ -349,7 +349,7 @@ public sealed class ExprChecker
             {
                 annotations[node] = new ExprNodeSemantics(
                     member.Type,
-                    member: new ExprMemberBinding(environmentName.Value, ExprMemberBindingKind.Environment));
+                    member: new ExprMemberBinding.Environment(environmentName.Value));
                 return member.Type;
             }
 
@@ -383,7 +383,7 @@ public sealed class ExprChecker
                 {
                     annotations[node] = new ExprNodeSemantics(
                         fieldType!,
-                        member: new ExprMemberBinding(mapName.Value, ExprMemberBindingKind.Index));
+                        member: new ExprMemberBinding.Index(mapName.Value));
                     return fieldType!;
                 }
 
@@ -405,7 +405,7 @@ public sealed class ExprChecker
 
             annotations[node] = new ExprNodeSemantics(
                 array.ElementType,
-                member: new ExprMemberBinding(string.Empty, ExprMemberBindingKind.Index));
+                member: new ExprMemberBinding.Index(string.Empty));
             return array.ElementType;
         }
 
@@ -418,7 +418,7 @@ public sealed class ExprChecker
                 ExprTypeDescriptor methodType = MethodType(methods[0]);
                 annotations[node] = new ExprNodeSemantics(
                     methodType,
-                    member: new ExprMemberBinding(objectName.Value, ExprMemberBindingKind.ClrMethod, methods[0]));
+                    member: new ExprMemberBinding.ClrMethod(objectName.Value, methods[0]));
                 return methodType;
             }
 
@@ -426,7 +426,7 @@ public sealed class ExprChecker
             {
                 annotations[node] = new ExprNodeSemantics(
                     clrMember.Type,
-                    member: new ExprMemberBinding(objectName.Value, ExprMemberBindingKind.ClrMember, clrMember.Member));
+                    member: new ExprMemberBinding.ClrMember(objectName.Value, clrMember.Member));
                 return clrMember.Type;
             }
 
@@ -961,10 +961,10 @@ public sealed class ExprChecker
 
         annotations[node.Callee] = new ExprNodeSemantics(
             MethodType(method),
-            member: new ExprMemberBinding(method.Name, ExprMemberBindingKind.ClrMethod, method));
+            member: new ExprMemberBinding.ClrMethod(method.Name, method));
         annotations[node] = new ExprNodeSemantics(
             selected.ReturnType,
-            member: new ExprMemberBinding(method.Name, ExprMemberBindingKind.ClrMethod, method));
+            member: new ExprMemberBinding.ClrMethod(method.Name, method));
         return selected.ReturnType;
     }
 

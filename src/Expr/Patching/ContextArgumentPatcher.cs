@@ -51,7 +51,7 @@ public sealed class ContextArgumentPatcher : IExprSemanticPatcher
             if (function is null && model.TryGetSemantics(call.Callee, out ExprNodeSemantics? calleeSemantics))
             {
                 function = calleeSemantics?.Function;
-                if (calleeSemantics?.Member?.Member is MethodInfo method &&
+                if (calleeSemantics?.Member is ExprMemberBinding.ClrMethod { Method: var method } &&
                     ContextInsertionIndex(method, call.Arguments.Count) is int methodIndex)
                 {
                     return AddContext(call, methodIndex);

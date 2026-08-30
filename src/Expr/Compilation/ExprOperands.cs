@@ -11,27 +11,17 @@ using Expr.Syntax;
 namespace Expr.Compilation;
 
 /// <summary>Describes a member selected by static checking.</summary>
-public sealed class ExprMemberOperand
+public closed class ExprMemberOperand
 {
-
     /// <summary>Initializes a statically bound member operand.</summary>
     /// <param name="name">The expression-visible name.</param>
-    /// <param name="kind">The binding category.</param>
-    /// <param name="member">The cached CLR member, when applicable.</param>
-    /// <param name="environmentMember">The reflection-free environment accessor, when applicable.</param>
     /// <param name="path">The expression-visible access path.</param>
-    public ExprMemberOperand(
+    private ExprMemberOperand(
         string name,
-        ExprMemberBindingKind kind,
-        MemberInfo? member = null,
-        ExprEnvironmentMember? environmentMember = null,
         IEnumerable<string>? path = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         Name = name;
-        Kind = kind;
-        Member = member;
-        EnvironmentMember = environmentMember;
         Path = new ReadOnlyCollection<string>((path ?? [name]).ToArray());
     }
 
@@ -39,19 +29,70 @@ public sealed class ExprMemberOperand
     public string Name { get; }
 
     /// <summary>Gets the static binding category.</summary>
-    public ExprMemberBindingKind Kind { get; }
-
-    /// <summary>Gets the cached CLR member, when applicable.</summary>
-    public MemberInfo? Member { get; }
-
-    /// <summary>Gets the reflection-free environment member and accessor, when applicable.</summary>
-    public ExprEnvironmentMember? EnvironmentMember { get; }
+    public abstract ExprMemberBindingKind Kind { get; }
 
     /// <summary>Gets the member path from the access root.</summary>
     public IReadOnlyList<string> Path { get; }
 
     /// <inheritdoc />
     public override string ToString() => string.Join('.', Path);
+
+    /// <summary>Describes an environment-schema member operand.</summary>
+    /// <param name="name">The expression-visible name.</param>
+    /// <param name="member">The reflection-free accessor, when one is available.</param>
+    /// <param name="path">The expression-visible access path.</param>
+    public sealed class Environment(
+        string name,
+        ExprEnvironmentMember? member = null,
+        IEnumerable<string>? path = null) : ExprMemberOperand(name, path)
+    {
+        /// <inheritdoc />
+        public override ExprMemberBindingKind Kind => ExprMemberBindingKind.Environment;
+
+        /// <summary>Gets the reflection-free environment accessor, when one is available.</summary>
+        public ExprEnvironmentMember? Member { get; } = member;
+    }
+
+    /// <summary>Describes a CLR property or field operand.</summary>
+    /// <param name="name">The expression-visible name.</param>
+    /// <param name="member">The cached CLR property or field.</param>
+    /// <param name="path">The expression-visible access path.</param>
+    public sealed class ClrMember(
+        string name,
+        MemberInfo member,
+        IEnumerable<string>? path = null) : ExprMemberOperand(name, path)
+    {
+        /// <inheritdoc />
+        public override ExprMemberBindingKind Kind => ExprMemberBindingKind.ClrMember;
+
+        /// <summary>Gets the cached CLR property or field.</summary>
+        public MemberInfo Member { get; } = member ?? throw new ArgumentNullException(nameof(member));
+    }
+
+    /// <summary>Describes a CLR instance method operand.</summary>
+    /// <param name="name">The expression-visible name.</param>
+    /// <param name="method">The cached CLR method.</param>
+    /// <param name="path">The expression-visible access path.</param>
+    public sealed class ClrMethod(
+        string name,
+        MethodInfo method,
+        IEnumerable<string>? path = null) : ExprMemberOperand(name, path)
+    {
+        /// <inheritdoc />
+        public override ExprMemberBindingKind Kind => ExprMemberBindingKind.ClrMethod;
+
+        /// <summary>Gets the cached CLR method.</summary>
+        public MethodInfo Method { get; } = method ?? throw new ArgumentNullException(nameof(method));
+    }
+
+    /// <summary>Describes an array or map index operand.</summary>
+    /// <param name="name">The expression-visible name.</param>
+    /// <param name="path">The expression-visible access path.</param>
+    public sealed class Index(string name, IEnumerable<string>? path = null) : ExprMemberOperand(name, path)
+    {
+        /// <inheritdoc />
+        public override ExprMemberBindingKind Kind => ExprMemberBindingKind.Index;
+    }
 }
 
 /// <summary>Contains a constant regular expression compiled with explicit safety limits.</summary>

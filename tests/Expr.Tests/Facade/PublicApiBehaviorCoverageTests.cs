@@ -125,9 +125,9 @@ public sealed class PublicApiBehaviorCoverageTests
         Assert.Throws<ArgumentException>(() => ExprOptimizer.Optimize(model, differentConfiguration));
         Assert.Throws<ArgumentException>(() => ExprCompiler.Compile(model, differentConfiguration));
 
-        Assert.Throws<ArgumentNullException>(() => new ExprMemberBinding(null!, ExprMemberBindingKind.Index));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ExprMemberBinding("value", (ExprMemberBindingKind)42));
-        Assert.Throws<ArgumentException>(() => new ExprMemberBinding("value", ExprMemberBindingKind.ClrMember));
+        Assert.Throws<ArgumentNullException>(() => new ExprMemberBinding.Index(null!));
+        Assert.Throws<ArgumentNullException>(() => new ExprMemberBinding.ClrMember("value", null!));
+        Assert.Throws<ArgumentNullException>(() => new ExprMemberBinding.ClrMethod("value", null!));
         Assert.Throws<ArgumentNullException>(() => new ExprValueConversionBinding(null!));
         Assert.Throws<ArgumentNullException>(() => new ExprNodeSemantics(null!));
         Assert.Throws<ArgumentException>(() => new ExprNodeSemantics(
@@ -142,6 +142,60 @@ public sealed class PublicApiBehaviorCoverageTests
             function,
             new ExprFunctionOverload([], ExprTypes.String)));
     }
+
+    [Fact]
+    public void Member_binding_cases_carry_only_their_required_payloads()
+    {
+        var method = typeof(string).GetMethod(nameof(string.ToUpper), Type.EmptyTypes)!;
+        var member = typeof(string).GetProperty(nameof(string.Length))!;
+        ExprMemberBinding[] bindings =
+        [
+            new ExprMemberBinding.Environment("environment"),
+            new ExprMemberBinding.ClrMember("length", member),
+            new ExprMemberBinding.ClrMethod("upper", method),
+            new ExprMemberBinding.Index("key"),
+        ];
+
+        Assert.Equal(["environment", "member", "method", "index"], bindings.Select(MemberBindingCase));
+        Assert.Same(member, Assert.IsType<ExprMemberBinding.ClrMember>(bindings[1]).Member);
+        Assert.Same(method, Assert.IsType<ExprMemberBinding.ClrMethod>(bindings[2]).Method);
+    }
+
+    private static string MemberBindingCase(ExprMemberBinding binding) => binding switch
+    {
+        ExprMemberBinding.Environment => "environment",
+        ExprMemberBinding.ClrMember => "member",
+        ExprMemberBinding.ClrMethod => "method",
+        ExprMemberBinding.Index => "index",
+    };
+
+    [Fact]
+    public void Member_operand_cases_preserve_access_paths_and_required_payloads()
+    {
+        var method = typeof(string).GetMethod(nameof(string.ToUpper), Type.EmptyTypes)!;
+        var member = typeof(string).GetProperty(nameof(string.Length))!;
+        ExprMemberOperand[] operands =
+        [
+            new ExprMemberOperand.Environment("environment"),
+            new ExprMemberOperand.ClrMember("length", member),
+            new ExprMemberOperand.ClrMethod("upper", method),
+            new ExprMemberOperand.Index("key", ["root", "key"]),
+        ];
+
+        Assert.Equal(["environment", "member", "method", "index"], operands.Select(MemberOperandCase));
+        Assert.Same(member, Assert.IsType<ExprMemberOperand.ClrMember>(operands[1]).Member);
+        Assert.Same(method, Assert.IsType<ExprMemberOperand.ClrMethod>(operands[2]).Method);
+        Assert.Equal(["root", "key"], operands[3].Path);
+        Assert.Equal("root.key", operands[3].ToString());
+    }
+
+    private static string MemberOperandCase(ExprMemberOperand operand) => operand switch
+    {
+        ExprMemberOperand.Environment => "environment",
+        ExprMemberOperand.ClrMember => "member",
+        ExprMemberOperand.ClrMethod => "method",
+        ExprMemberOperand.Index => "index",
+    };
 
     [Fact]
     public void Evaluation_options_reject_invalid_state_at_construction()
