@@ -11,6 +11,20 @@ recorded on the same Intel Core i5-1038NG7 host and .NET SDK
 over its environment, CLR member, CLR method, and index cases are exhaustive,
 and the cases cannot be combined into invalid tag/payload states.
 
+This is a breaking pre-1.0 API change. Consumers that constructed the former
+tag-plus-payload record should select the corresponding case directly:
+
+```csharp
+// 0.3
+new ExprMemberBinding(name, ExprMemberBindingKind.ClrMember, property);
+
+// 0.4
+new ExprMemberBinding.ClrMember(name, property);
+```
+
+Case-specific reflection metadata is now available as `Member` on
+`ExprMemberBinding.ClrMember` or `Method` on `ExprMemberBinding.ClrMethod`.
+
 The private `ExprConfiguration.OptionalType` sentinel is a one-case union. It
 represents omitted versus supplied values without allocating a wrapper:
 
@@ -61,3 +75,61 @@ by 2.9-4.5%. Both implementations were reverted.
 
 These exclusions avoid API churn or hot-path costs where a union would express
 the same invariant less efficiently.
+
+## Reproduction
+
+The .NET 11 baseline production revision is `7cf26e0`; the final migrated
+revision is `5190b99`. Focused reports were produced with the default
+BenchmarkDotNet job and `MemoryDiagnoser`:
+
+```sh
+dotnet run --configuration Release --project benchmarks/Expr.Benchmarks \
+  --no-build -- --filter '*ConfigurationBenchmarks*' --exporters json
+dotnet run --configuration Release --project benchmarks/Expr.Benchmarks \
+  --no-build -- --filter '*FunctionDispatchBenchmarks*' --exporters json
+dotnet run --configuration Release --project benchmarks/Expr.Benchmarks \
+  --no-build -- --filter '*CompilationBenchmarks*' \
+  '*EvaluationBenchmarks*' '*SyntaxBenchmarks*' --exporters json
+```
+
+Generated reports remain local under `artifacts/benchmarks`; the tables in this
+document preserve the release-decision measurements with their source revisions.
+
+The complete post-correction suite covered all compilation, evaluation, and
+syntax workloads. Allocations were unchanged or lower in every workload. Two
+sequential compilation runs showed a consistent second-process timing shift, so
+the repeated ranges are reported rather than treating process order as a code
+effect:
+
+| Compilation workload | Baseline range | Final range | Baseline allocation | Final allocation |
+| --- | ---: | ---: | ---: | ---: |
+| Cold policy | 14.624-14.635 us | 14.577-14.820 us | 15.47 KB | 15.27 KB |
+| Predicate, optimizer off | 9.039-9.191 us | 9.148-9.264 us | 12.57 KB | 12.55 KB |
+| Predicate, optimizer on | 15.303-15.663 us | 15.288-15.318 us | 18.46 KB | 18.42 KB |
+
+Representative evaluation checks include the paths affected by the migration:
+
+| Evaluation workload | Baseline | Final | Allocation |
+| --- | ---: | ---: | ---: |
+| Policy | 352.8 ns | 351.4 ns | 536 B |
+| Member access, adjacent runs | 212.707 ns | 211.340 ns | 296 B |
+| Filter length, optimizer off, adjacent runs | 188.890 us | 188.152 us | 82,392 B |
+| Filter length, optimizer on | 181.995 us | 182.430 us | 72,384 B |
+| Filtered map | 203.301 us | 195.355 us | 85,744 B |
+
+The adjacent member-access and unoptimized-filter confidence intervals overlap.
+The optimized-filter difference is 0.24%, with unchanged allocation. No runtime
+workload established a regression.
+
+The .NET 11 analyzer fix to append `Rune` directly was also covered by syntax
+benchmarks. The raw upstream workload improved from 4.740 us/6,688 B to
+4.553 us/5,768 B. Unchanged syntax controls moved in both directions across
+repeated process order (for example `LexSmall` ranged from 501.3 to 525.7 ns
+around a 507.3 ns baseline) while retaining identical allocations.
+
+## Analyzer policy
+
+`AnalysisLevel` remains the complete SDK analyzer set as `11.0-all`. Newly
+available correctness and performance findings were fixed. Opt-in IDE restyles
+that are not part of the repository's explicit `.editorconfig` contract remain
+advisory, avoiding an unrelated repository-wide syntax rewrite.
