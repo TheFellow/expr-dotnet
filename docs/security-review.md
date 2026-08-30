@@ -157,12 +157,12 @@ dotnet publish samples/Expr.NativeAot/Expr.NativeAot.csproj \
 <temporary-directory>/Expr.NativeAot
 ```
 
-The final solution run passed 755 main tests and all 57 standalone adversarial
+The final solution run passed 758 main tests and all 57 standalone adversarial
 security tests. The NuGet package contained only its metadata, MIT license,
 README, `net11.0` assembly, and XML documentation; `dotnet list package
 --include-transitive` reported no packages for the production project.
 
-The Native AOT publish produced a 4,966,320-byte Mach-O x64 executable which
+The Native AOT publish produced a 4,974,576-byte Mach-O x64 executable which
 printed:
 
 ```text

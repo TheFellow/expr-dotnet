@@ -403,7 +403,7 @@ internal static class DotNetConformanceRunner
         out string digits,
         out int decimalPosition)
     {
-        negative = text.StartsWith('-');
+        negative = text.StartsWith('-', StringComparison.Ordinal);
         ReadOnlySpan<char> unsigned = negative ? text.AsSpan(1) : text.AsSpan();
         int exponentSeparator = unsigned.IndexOfAny('e', 'E');
         ReadOnlySpan<char> mantissa = exponentSeparator < 0 ? unsigned : unsigned[..exponentSeparator];

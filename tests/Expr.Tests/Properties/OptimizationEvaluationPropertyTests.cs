@@ -1,4 +1,3 @@
-using System;
 using Expr.Configuration;
 using Expr.Execution;
 using Xunit;

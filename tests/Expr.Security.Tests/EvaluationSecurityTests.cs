@@ -1,10 +1,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using Expr.Checking;
-using Expr.Compilation;
 using Expr.Configuration;
 using Expr.Execution;
 using Expr.Runtime;

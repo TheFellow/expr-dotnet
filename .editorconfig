@@ -24,6 +24,17 @@ csharp_style_prefer_index_operator = true:error
 csharp_style_deconstructed_variable_declaration = true:error
 csharp_style_prefer_local_over_anonymous_function = true:error
 csharp_style_unused_value_assignment_preference = discard_variable:error
+csharp_style_var_for_built_in_types = false:error
+csharp_style_var_when_type_is_apparent = false:error
+csharp_style_var_elsewhere = false:error
+csharp_style_expression_bodied_methods = when_on_single_line:silent
+csharp_style_expression_bodied_constructors = when_on_single_line:silent
+csharp_style_expression_bodied_operators = when_on_single_line:silent
+csharp_style_expression_bodied_properties = when_on_single_line:silent
+csharp_style_expression_bodied_indexers = when_on_single_line:silent
+csharp_style_expression_bodied_accessors = when_on_single_line:silent
+csharp_style_expression_bodied_lambdas = true:silent
+csharp_style_expression_bodied_local_functions = when_on_single_line:silent
 
 dotnet_style_qualification_for_event = false:error
 dotnet_style_qualification_for_field = false:error
@@ -41,6 +52,12 @@ dotnet_style_null_propagation = true:error
 dotnet_style_object_initializer = true:error
 dotnet_style_prefer_auto_properties = true:error
 dotnet_style_operator_placement_when_wrapping = beginning_of_line
+dotnet_style_prefer_conditional_expression_over_assignment = false:error
+dotnet_style_prefer_conditional_expression_over_return = false:error
+dotnet_style_parentheses_in_arithmetic_binary_operators = never_if_unnecessary:silent
+dotnet_style_parentheses_in_relational_binary_operators = never_if_unnecessary:silent
+dotnet_style_parentheses_in_other_binary_operators = never_if_unnecessary:silent
+dotnet_style_parentheses_in_other_operators = never_if_unnecessary:silent
 
 dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.CA1710.severity = none
@@ -48,6 +65,24 @@ dotnet_diagnostic.CA1711.severity = none
 dotnet_diagnostic.CA1720.severity = none
 dotnet_diagnostic.CA1822.severity = suggestion
 dotnet_diagnostic.CA1859.severity = suggestion
+# AnalysisLevel=all enables opt-in IDE transformations in addition to the
+# repository's explicit style contract above. Keep non-contract transformations
+# advisory instead of forcing a repository-wide restyle during SDK upgrades.
+dotnet_diagnostic.IDE0004.severity = suggestion
+# The existing codebase intentionally mixes var with explicit types according
+# to local readability; do not turn an SDK-default preference into a bulk edit.
+dotnet_diagnostic.IDE0008.severity = suggestion
+dotnet_diagnostic.IDE0021.severity = suggestion
+dotnet_diagnostic.IDE0022.severity = suggestion
+dotnet_diagnostic.IDE0046.severity = suggestion
+dotnet_diagnostic.IDE0048.severity = suggestion
+dotnet_diagnostic.IDE0058.severity = suggestion
+dotnet_diagnostic.IDE0060.severity = suggestion
+dotnet_diagnostic.IDE0072.severity = suggestion
+dotnet_diagnostic.IDE0010.severity = suggestion
+dotnet_diagnostic.IDE0370.severity = suggestion
+# Public nested cases are the intentional API shape of a closed hierarchy.
+dotnet_diagnostic.CA1034.severity = none
 # The .NET 11 preview reports comparer- and capacity-bearing collection
 # constructors as simplifiable even though [] would discard those semantics.
 dotnet_diagnostic.IDE0028.severity = none

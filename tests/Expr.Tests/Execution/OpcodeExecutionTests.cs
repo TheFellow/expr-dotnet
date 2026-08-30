@@ -5,7 +5,6 @@ using Expr.Compilation;
 using Expr.Configuration;
 using Expr.Execution;
 using Expr.Runtime;
-using Expr.Syntax;
 using Expr.Types;
 using Xunit;
 

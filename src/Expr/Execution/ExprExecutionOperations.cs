@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -10,7 +9,6 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Expr.Checking;
 using Expr.Compilation;
-using Expr.Patching;
 using Expr.Runtime;
 
 namespace Expr.Execution;

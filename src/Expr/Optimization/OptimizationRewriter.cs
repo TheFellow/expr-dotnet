@@ -1,4 +1,3 @@
-using System;
 using Expr.Syntax;
 
 namespace Expr.Optimization;

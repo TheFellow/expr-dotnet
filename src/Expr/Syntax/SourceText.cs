@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using System.Text;
 
 namespace Expr.Syntax;
 
@@ -79,6 +78,9 @@ public sealed class SourceText
     /// <param name="line">The one-based line number.</param>
     /// <param name="snippet">The line contents, without its newline.</param>
     /// <returns><see langword="true"/> when the line exists.</returns>
+    // Character search is ordinal by definition; the StringComparison overload
+    // takes a string and conflicts with CA1865's strongly typed guidance.
+#pragma warning disable CA1307
     public bool TryGetLine(int line, out string snippet)
     {
         if (line < 1 || Text.Length == 0)
@@ -104,6 +106,7 @@ public sealed class SourceText
         snippet = end < 0 ? Text[start..] : Text[start..end];
         return true;
     }
+#pragma warning restore CA1307
 
     internal BoundSourceLocation Bind(SourceLocation location)
     {

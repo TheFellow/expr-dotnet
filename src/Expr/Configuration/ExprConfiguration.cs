@@ -339,6 +339,10 @@ public sealed class ExprConfiguration
         return !DisabledBuiltins.Contains(name) && Builtins.TryGetValue(name, out function);
     }
 
+    // The nullable union is either null or convertible to ExprTypeDescriptor.
+    // Preview 7's flow analyzer incorrectly treats the conversion pattern as
+    // always true and ignores the nullable wrapper.
+#pragma warning disable CA1508
     private ExprConfiguration Copy(
         ExprEnvironmentSchema? environment = null,
         bool? strict = null,
@@ -376,6 +380,7 @@ public sealed class ExprConfiguration
             disabledBuiltins ?? DisabledBuiltins,
             constantFunctions ?? ConstantFunctions,
             patchers ?? Patchers);
+#pragma warning restore CA1508
 
     private static IReadOnlyDictionary<string, ExprFunction> Add(
         IReadOnlyDictionary<string, ExprFunction> source,
@@ -417,5 +422,5 @@ public sealed class ExprConfiguration
     private static IReadOnlySet<string> SnapshotNames(IEnumerable<string> names) =>
         new ReadOnlySet<string>(new HashSet<string>(names, StringComparer.Ordinal));
 
-    private union OptionalType(ExprTypeDescriptor);
+    private readonly union OptionalType(ExprTypeDescriptor);
 }
