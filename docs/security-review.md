@@ -141,7 +141,7 @@ assembly.
 
 ## Validation transcript
 
-The final gate uses .NET SDK 10.0.302 on macOS x64:
+The final gate uses .NET SDK 11.0.100-preview.7.26381.103 on macOS x64:
 
 ```sh
 dotnet restore expr-dotnet.slnx
@@ -157,19 +157,19 @@ dotnet publish samples/Expr.NativeAot/Expr.NativeAot.csproj \
 <temporary-directory>/Expr.NativeAot
 ```
 
-The final solution run passed 667 main tests and all 64 standalone adversarial
+The final solution run passed 755 main tests and all 57 standalone adversarial
 security tests. The NuGet package contained only its metadata, MIT license,
-README, `net10.0` assembly, and XML documentation; `dotnet list package
+README, `net11.0` assembly, and XML documentation; `dotnet list package
 --include-transitive` reported no packages for the production project.
 
-The Native AOT publish produced a 4,709,032-byte Mach-O x64 executable which
+The Native AOT publish produced a 4,966,320-byte Mach-O x64 executable which
 printed:
 
 ```text
 Expr.NativeAot evaluation passed: 30 instructions, 47 work units, 0 memory units.
 ```
 
-Publish produced no IL2xxx trimming or IL3xxx AOT diagnostics. The local linker
-reported only macOS minimum-version mismatches for Homebrew OpenSSL and Brotli
-dylibs; those are host toolchain warnings, not managed trimming/AOT findings or
-Expr package dependencies.
+Publish produced no IL2xxx trimming or IL3xxx AOT diagnostics. The preview SDK's
+local linker reported alignment and duplicate debug-map warnings in its bundled
+Native AOT runtime libraries; those are toolchain warnings, not managed
+trimming/AOT findings or Expr package dependencies.

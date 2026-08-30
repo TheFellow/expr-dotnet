@@ -2,7 +2,7 @@
 
 The benchmark project measures the public syntax pipeline, complete compilation,
 and hot execution of representative Expr programs. It uses BenchmarkDotNet and
-targets the same `net10.0` framework as the library.
+targets the same `net11.0` framework as the library.
 
 ## Workload definitions
 

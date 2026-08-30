@@ -48,6 +48,9 @@ dotnet_diagnostic.CA1711.severity = none
 dotnet_diagnostic.CA1720.severity = none
 dotnet_diagnostic.CA1822.severity = suggestion
 dotnet_diagnostic.CA1859.severity = suggestion
+# The .NET 11 preview reports comparer- and capacity-bearing collection
+# constructors as simplifiable even though [] would discard those semantics.
+dotnet_diagnostic.IDE0028.severity = none
 
 [*.{csproj,props,targets,xml,slnx}]
 indent_size = 2

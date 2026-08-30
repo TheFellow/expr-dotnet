@@ -11,7 +11,7 @@ executing arbitrary C#.
 - Run on Native AOT and trimmed applications with reflection-free environment schemas.
 - Ship a single library with no third-party runtime dependencies.
 
-Expr targets .NET 10 and C# 14.
+Expr targets .NET 11 and C# 15 preview.
 
 ## Install
 
