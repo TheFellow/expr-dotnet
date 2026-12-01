@@ -2,7 +2,7 @@
 
 The benchmark project measures the public syntax pipeline, complete compilation,
 and hot execution of representative Expr programs. It uses BenchmarkDotNet and
-targets the same `net10.0` framework as the library.
+targets the same `net11.0` framework as the library.
 
 ## Workload definitions
 
@@ -20,6 +20,10 @@ targets the same `net10.0` framework as the library.
   upstream-inspired comments/escapes/Unicode workload, and AST walking.
 - `RuntimeBenchmarks` retain focused host-value equality and collection-adapter
   microbenchmarks.
+- `FunctionDispatchBenchmarks` guard ordinary, resource-accounting, and compiled
+  function dispatch against representation changes.
+- `ConfigurationBenchmarks` measure immutable configuration copies, including
+  the optional expected-type sentinel.
 
 The fixtures use explicit environment bindings so hot member-access results do
 not accidentally measure reflection-based environment discovery.

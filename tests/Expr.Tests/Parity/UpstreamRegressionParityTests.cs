@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Linq;
 using Expr.Checking;
 using Expr.Configuration;
-using Expr.Execution;
 using Expr.Runtime;
 using Expr.Types;
 using Xunit;

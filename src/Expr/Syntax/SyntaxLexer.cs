@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Text;
 
@@ -312,7 +311,7 @@ public sealed class SyntaxLexer
             var value = Advance();
             if (value.Value != '`')
             {
-                builder.Append(value.ToString());
+                builder.Append(value);
                 continue;
             }
 
@@ -486,7 +485,7 @@ public sealed class SyntaxLexer
         List<byte> result,
         bool rawByte = false)
     {
-        text.Append(value.ToString());
+        text.Append(value);
         if (!bytes)
         {
             return;

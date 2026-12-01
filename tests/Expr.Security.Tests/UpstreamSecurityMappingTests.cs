@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Expr.Configuration;
 using Expr.Execution;
 using Expr.Runtime;
@@ -40,6 +41,10 @@ public sealed class UpstreamSecurityMappingTests
     {
         public string Allowed => "allowed";
 
+        [SuppressMessage(
+            "Style",
+            "IDE0051:Remove unused private members",
+            Justification = "The member exists so the security test can verify that reflection does not expose it.")]
         private string Hidden => "hidden";
     }
 }

@@ -27,91 +27,90 @@ public enum ExprMemberBindingKind
 }
 
 /// <summary>Describes a statically selected member without mutating its syntax node.</summary>
-public sealed record ExprMemberBinding
+public closed record ExprMemberBinding
 {
-    private string name = string.Empty;
-    private ExprMemberBindingKind kind;
-    private MemberInfo? member;
-
-    /// <summary>Initializes a member binding.</summary>
-    public ExprMemberBinding(string name, ExprMemberBindingKind kind, MemberInfo? member = null)
+    private ExprMemberBinding(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        if (!Enum.IsDefined(kind))
-        {
-            throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown member binding kind.");
-        }
-
-        if (kind is ExprMemberBindingKind.ClrMember or ExprMemberBindingKind.ClrMethod && member is null)
-        {
-            throw new ArgumentException("CLR member bindings require reflection metadata.", nameof(member));
-        }
-
-        if (kind is not (ExprMemberBindingKind.ClrMember or ExprMemberBindingKind.ClrMethod) && member is not null)
-        {
-            throw new ArgumentException("Only CLR member bindings can carry reflection metadata.", nameof(member));
-        }
-
-        Validate(name, kind, member);
-        this.name = name;
-        this.kind = kind;
-        this.member = member;
+        Name = name;
     }
 
     /// <summary>Gets the expression-visible name.</summary>
     public string Name
     {
-        get => name;
-        init
-        {
-            ArgumentNullException.ThrowIfNull(value);
-            name = value;
-        }
+        get;
+        init => field = value ?? throw new ArgumentNullException(nameof(value));
     }
 
     /// <summary>Gets the binding kind.</summary>
-    public ExprMemberBindingKind Kind
+    public abstract ExprMemberBindingKind Kind { get; }
+
+    /// <summary>Describes an environment-schema member.</summary>
+    public sealed record Environment : ExprMemberBinding
     {
-        get => kind;
-        init
+        /// <summary>Initializes an environment-schema member binding.</summary>
+        public Environment(string name)
+            : base(name)
         {
-            Validate(name, value, member);
-            kind = value;
+        }
+
+        /// <inheritdoc />
+        public override ExprMemberBindingKind Kind => ExprMemberBindingKind.Environment;
+    }
+
+    /// <summary>Describes a CLR property or field.</summary>
+    public sealed record ClrMember : ExprMemberBinding
+    {
+        /// <summary>Initializes a CLR property or field binding.</summary>
+        public ClrMember(string name, MemberInfo member)
+            : base(name)
+        {
+            Member = member ?? throw new ArgumentNullException(nameof(member));
+        }
+
+        /// <inheritdoc />
+        public override ExprMemberBindingKind Kind => ExprMemberBindingKind.ClrMember;
+
+        /// <summary>Gets the cached CLR property or field.</summary>
+        public MemberInfo Member
+        {
+            get;
+            init => field = value ?? throw new ArgumentNullException(nameof(value));
         }
     }
 
-    /// <summary>Gets the cached CLR member, when reflection supplied the binding.</summary>
-    public MemberInfo? Member
+    /// <summary>Describes a CLR instance method.</summary>
+    public sealed record ClrMethod : ExprMemberBinding
     {
-        get => member;
-        init
+        /// <summary>Initializes a CLR method binding.</summary>
+        public ClrMethod(string name, MethodInfo method)
+            : base(name)
         {
-            Validate(name, kind, value);
-            member = value;
+            Method = method ?? throw new ArgumentNullException(nameof(method));
+        }
+
+        /// <inheritdoc />
+        public override ExprMemberBindingKind Kind => ExprMemberBindingKind.ClrMethod;
+
+        /// <summary>Gets the cached CLR method.</summary>
+        public MethodInfo Method
+        {
+            get;
+            init => field = value ?? throw new ArgumentNullException(nameof(value));
         }
     }
 
-    /// <summary>Deconstructs the binding.</summary>
-    public void Deconstruct(out string name, out ExprMemberBindingKind kind, out MemberInfo? member) =>
-        (name, kind, member) = (Name, Kind, Member);
-
-    private static void Validate(string name, ExprMemberBindingKind kind, MemberInfo? member)
+    /// <summary>Describes an array or map index.</summary>
+    public sealed record Index : ExprMemberBinding
     {
-        ArgumentNullException.ThrowIfNull(name);
-        if (!Enum.IsDefined(kind))
+        /// <summary>Initializes an array or map index binding.</summary>
+        public Index(string name)
+            : base(name)
         {
-            throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown member binding kind.");
         }
 
-        if (kind is ExprMemberBindingKind.ClrMember or ExprMemberBindingKind.ClrMethod && member is null)
-        {
-            throw new ArgumentException("CLR member bindings require reflection metadata.", nameof(member));
-        }
-
-        if (kind is not (ExprMemberBindingKind.ClrMember or ExprMemberBindingKind.ClrMethod) && member is not null)
-        {
-            throw new ArgumentException("Only CLR member bindings can carry reflection metadata.", nameof(member));
-        }
+        /// <inheritdoc />
+        public override ExprMemberBindingKind Kind => ExprMemberBindingKind.Index;
     }
 }
 

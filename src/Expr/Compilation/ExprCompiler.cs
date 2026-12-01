@@ -222,14 +222,14 @@ public static class ExprCompiler
 
             if (semantics?.Member is ExprMemberBinding binding)
             {
-                if (binding.Kind is ExprMemberBindingKind.Environment && IsFastEnvironment())
+                if (binding is ExprMemberBinding.Environment && IsFastEnvironment())
                 {
                     Emit(node, ExprOpcode.OpLoadFast, AddConstant(node.Name));
                     return;
                 }
 
                 ExprMemberOperand operand = MemberOperand(binding);
-                ExprOpcode opcode = binding.Kind is ExprMemberBindingKind.ClrMethod
+                ExprOpcode opcode = binding is ExprMemberBinding.ClrMethod
                     ? ExprOpcode.OpLoadMethod
                     : ExprOpcode.OpLoadField;
                 Emit(node, opcode, AddConstant(operand));
@@ -404,13 +404,13 @@ public static class ExprCompiler
             CompileValue(node.Target);
             EmitOptionalJump(node);
 
-            if (binding is { Kind: ExprMemberBindingKind.ClrMethod })
+            if (binding is ExprMemberBinding.ClrMethod)
             {
                 Emit(node, ExprOpcode.OpMethod, AddConstant(MemberOperand(binding)));
                 return;
             }
 
-            if (binding is { Kind: ExprMemberBindingKind.ClrMember })
+            if (binding is ExprMemberBinding.ClrMember)
             {
                 Emit(node, ExprOpcode.OpFetchField, AddConstant(MemberOperand(binding)));
                 return;
@@ -504,8 +504,8 @@ public static class ExprCompiler
                 CompileNode(node.Callee);
             }
 
-            bool staticallyChecked = callSemantics?.Member?.Kind is ExprMemberBindingKind.ClrMethod ||
-                calleeSemantics?.Member?.Kind is ExprMemberBindingKind.ClrMethod;
+            bool staticallyChecked = callSemantics?.Member is ExprMemberBinding.ClrMethod ||
+                calleeSemantics?.Member is ExprMemberBinding.ClrMethod;
             Emit(node, staticallyChecked ? ExprOpcode.OpCallTyped : ExprOpcode.OpCall, node.Arguments.Count);
         }
 
@@ -1217,15 +1217,24 @@ public static class ExprCompiler
         private ExprNodeSemantics? Semantics(SyntaxNode node) =>
             semanticModel.TryGetSemantics(node, out ExprNodeSemantics? semantics) ? semantics : null;
 
-        private ExprMemberOperand MemberOperand(ExprMemberBinding binding)
+        private ExprMemberOperand MemberOperand(ExprMemberBinding binding) => binding switch
         {
-            ExprEnvironmentMember? environmentMember = null;
-            if (binding.Kind is ExprMemberBindingKind.Environment)
-            {
-                _ = configuration.Environment?.TryGetMember(binding.Name, out environmentMember);
-            }
+            ExprMemberBinding.Environment environment => EnvironmentOperand(environment),
+            ExprMemberBinding.ClrMember member =>
+                new ExprMemberOperand(member.Name, member.Kind, member.Member),
+            ExprMemberBinding.ClrMethod method =>
+                new ExprMemberOperand(method.Name, method.Kind, method.Method),
+            ExprMemberBinding.Index index => new ExprMemberOperand(index.Name, index.Kind),
+        };
 
-            return new ExprMemberOperand(binding.Name, binding.Kind, binding.Member, environmentMember);
+        private ExprMemberOperand EnvironmentOperand(ExprMemberBinding.Environment binding)
+        {
+            ExprEnvironmentMember? member = null;
+            _ = configuration.Environment?.TryGetMember(binding.Name, out member);
+            return new ExprMemberOperand(
+                binding.Name,
+                binding.Kind,
+                environmentMember: member);
         }
 
         private bool ParentIsNilCoalescing() => nodes.Count > 1 &&

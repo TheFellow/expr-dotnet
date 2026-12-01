@@ -5,7 +5,7 @@ corresponding upstream implementation and tests before porting behavior.
 
 ## Required conventions
 
-- Target .NET 10 and C# 14.
+- Target .NET 11 and C# 15.
 - Keep `src/Expr` free of third-party runtime dependencies.
 - Use explicit `using` directives, file-scoped namespaces, nullable annotations,
   braces, immutable public contracts, and culture-explicit conversions.
@@ -36,4 +36,3 @@ dotnet pack src/Expr/Expr.csproj --configuration Release --no-build --output art
 
 Every semantic change requires focused tests. Performance changes require a
 benchmark comparison; security-sensitive changes require adversarial tests.
-

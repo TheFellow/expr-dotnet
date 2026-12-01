@@ -89,6 +89,10 @@ public sealed class EnvironmentSecurityTests
 
         public string this[int index] => index.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
+        [SuppressMessage(
+            "Style",
+            "IDE0051:Remove unused private members",
+            Justification = "The member exists so the reflection security test can verify that it remains hidden.")]
         private string Hidden => "hidden";
     }
 }
