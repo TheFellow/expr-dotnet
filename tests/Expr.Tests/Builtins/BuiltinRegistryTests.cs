@@ -36,6 +36,7 @@ public sealed class BuiltinRegistryTests
     [Theory]
     [InlineData("log2(8)", 3D)]
     [InlineData("log2(0.5)", -1D)]
+    [InlineData("log2(fromJSON('\"8\"'))", 3D)]
     [InlineData("log2(0)", double.NegativeInfinity)]
     [InlineData("log2(-1)", double.NaN)]
     public void Log2_returns_a_floating_point_result(string source, double expected)

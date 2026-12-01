@@ -73,7 +73,7 @@ internal static class ExprBuiltinValues
         _ => throw Error("abs", arguments[0]),
     };
 
-    public static object Log2(ReadOnlySpan<object?> arguments) => Math.Log2(ToDouble(arguments[0], "log2"));
+    public static object Log2(ReadOnlySpan<object?> arguments) => Math.Log2(ConvertFloat(arguments[0]));
 
     public static object Ceil(ReadOnlySpan<object?> arguments) => Math.Ceiling(ToDouble(arguments[0], "ceil"));
 
@@ -117,9 +117,10 @@ internal static class ExprBuiltinValues
         }
     }
 
-    public static object Float(ReadOnlySpan<object?> arguments)
+    public static object Float(ReadOnlySpan<object?> arguments) => ConvertFloat(arguments[0]);
+
+    private static double ConvertFloat(object? value)
     {
-        object? value = arguments[0];
         if (value is string text)
         {
             if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
