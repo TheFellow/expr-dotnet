@@ -584,8 +584,14 @@ public sealed class SyntaxParser
         var arguments = initial.ToList();
         var initialArgumentCount = arguments.Count;
         var overridden = checkOverrides && options.OverriddenBuiltins.Contains(token.Value);
+        var disabled = options.DisabledBuiltins.Contains(token.Value);
         if (Predicates.TryGetValue(token.Value, out var signature) && !overridden)
         {
+            if (disabled)
+            {
+                Error(token, $"unknown name {token.Value}");
+            }
+
             Expect(TokenKind.Bracket, "(");
             if (arguments.Count == 0)
             {
@@ -628,7 +634,7 @@ public sealed class SyntaxParser
         }
 
         var parsedArguments = ParseArguments(arguments);
-        if (Builtins.Contains(token.Value) && !options.DisabledBuiltins.Contains(token.Value) && !overridden)
+        if (Builtins.Contains(token.Value) && !disabled && !overridden)
         {
             return Create(new BuiltinNode(token.Value, parsedArguments, token.Location));
         }

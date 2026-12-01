@@ -200,7 +200,6 @@ public static class ExprEngine
         }
 
         var overriddenBuiltins = new HashSet<string>(configuration.Functions.Keys, StringComparer.Ordinal);
-        overriddenBuiltins.UnionWith(disabledBuiltins);
         if (configuration.Environment is not null)
         {
             overriddenBuiltins.UnionWith(configuration.Environment.Members
