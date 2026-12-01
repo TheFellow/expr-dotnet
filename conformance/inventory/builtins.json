@@ -1,8 +1,8 @@
 {
   "schema": "expr.conformance.builtin-inventory/v1",
-  "revision": "4b31df3a2e0eefec04c017a82a00e0f08541d3e4",
+  "revision": "c4b0946adf1fa530dddc5c0946f7cf74bfd680bb",
   "source": "builtin/builtin.go",
-  "count": 71,
+  "count": 73,
   "names": [
     "all",
     "none",
@@ -22,6 +22,7 @@
     "len",
     "type",
     "abs",
+    "log2",
     "ceil",
     "floor",
     "round",
@@ -62,6 +63,7 @@
     "values",
     "toPairs",
     "fromPairs",
+    "merge",
     "reverse",
     "uniq",
     "concat",

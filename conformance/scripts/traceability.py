@@ -30,6 +30,9 @@ POINTER_PLATFORM_SYMBOLS = {
     ("test/issues/840/issue_test.go", "TestEnvFieldMethods"),
     ("test/issues/951/issue_test.go", "TestFieldAccessThroughEmbeddedInterface"),
     ("test/issues/951/issue_test.go", "TestFieldAccessEmbeddedInterfaceNil"),
+    ("test/issues/825/issue_test.go", "TestIssue825"),
+    ("test/issues/825/issue_test.go", "TestIssue825_NilPointer"),
+    ("test/issues/952/issue_test.go", "TestGetEmbeddedInterfaceField"),
 }
 DYNAMIC_METHOD_PLATFORM_SYMBOLS = {
     ("test/issues/688/issue_test.go", "TestNoInterfaceMethodWithNil"),
@@ -291,6 +294,56 @@ BENCHMARK_EVIDENCE: dict[str, dict[str, str]] = {
 }
 
 PARITY_CLOSURE_EVIDENCE: dict[tuple[str, str], tuple[dict[str, str], ...]] = {
+    ("aggregate_arguments_test.go", "TestCollectionBuiltinArgumentsEvaluationOrder"): (
+        dotnet_test("tests/Expr.Tests/Execution/PredicateExecutionTests.cs", "Aggregate_evaluates_collection_argument_and_predicate_in_order"),
+    ),
+    ("float32_test.go", "TestFloat32LiteralComparisons"): (
+        dotnet_test("tests/Expr.Tests/Parity/UpstreamHostTypeParityTests.cs", "Float32_comparisons_round_only_floating_point_literals"),
+    ),
+    ("memory_budget_test.go", "TestMemoryBudget_exceeded"): (
+        dotnet_test("tests/Expr.Security.Tests/EvaluationSecurityTests.cs", "Vm_string_allocations_honor_the_evaluation_memory_budget"),
+        dotnet_test("tests/Expr.Security.Tests/EvaluationSecurityTests.cs", "Allocating_string_builtins_report_cost_to_the_evaluation_budget"),
+    ),
+    ("memory_budget_test.go", "TestMemoryBudget_small_budget"): (
+        dotnet_test("tests/Expr.Security.Tests/EvaluationSecurityTests.cs", "End_to_end_memory_budget_rejects_range_at_the_exact_boundary"),
+    ),
+    ("memory_budget_test.go", "TestMemoryBudget_reverse_before_allocation"): (
+        dotnet_test("tests/Expr.Security.Tests/EvaluationSecurityTests.cs", "Reverse_checks_the_evaluation_budget_before_reading_array_items"),
+    ),
+    ("memory_budget_test.go", "TestMemoryBudget_reverse_remaining"): (
+        dotnet_test("tests/Expr.Security.Tests/EvaluationSecurityTests.cs", "Reverse_checks_the_evaluation_budget_before_reading_array_items"),
+        dotnet_test("tests/Expr.Tests/Builtins/BuiltinCollectionTests.cs"),
+    ),
+    ("test/issues/1000/issue_test.go", "TestIssue1000"): (
+        dotnet_test("tests/Expr.Tests/Parity/UpstreamHostTypeParityTests.cs", "Filter_and_find_keep_typed_member_bindings"),
+    ),
+    ("test/issues/1008/issue_test.go", "TestIssue1008"): (
+        dotnet_test("tests/Expr.Security.Tests/EvaluationSecurityTests.cs", "Nested_overloaded_builtins_are_checked_without_revisiting_arguments_per_overload"),
+    ),
+    ("test/issues/825/issue_test.go", "TestIssue825_MapStillWorks"): (
+        dotnet_test("tests/Expr.Tests/Runtime/EnvironmentSchemaTests.cs", "Dictionary_schema_snapshots_names_and_reads_current_values"),
+    ),
+    ("test/issues/895/issue_test.go", "TestIssue895_does_not_modify_input"): (
+        dotnet_test("tests/Expr.Tests/Builtins/BuiltinCollectionTests.cs", "Merge_preserves_key_types_and_uses_the_last_map_value"),
+    ),
+    ("test/issues/895/issue_test.go", "TestIssue895_preserves_key_types"): (
+        dotnet_test("tests/Expr.Tests/Builtins/BuiltinCollectionTests.cs", "Merge_preserves_key_types_and_uses_the_last_map_value"),
+    ),
+    ("test/issues/895/issue_test.go", "TestIssue895_keeps_non_reflexive_keys"): (
+        dotnet_test("tests/Expr.Tests/Builtins/BuiltinCollectionTests.cs", "Merge_preserves_non_reflexive_keys_without_looking_them_up"),
+    ),
+    ("test/issues/990/issue_test.go", "TestInRespectsExprTags"): (
+        dotnet_test("tests/Expr.Tests/Parity/UpstreamHostTypeParityTests.cs", "Typed_object_membership_uses_expr_names_without_reading_getters"),
+    ),
+    ("expr_test.go", "TestConstExpr_prefers_Function_over_env"): (
+        dotnet_test("tests/Expr.Tests/Optimization/ConstantFoldTests.cs", "Registered_constant_functions_take_precedence_for_direct_calls"),
+    ),
+    ("expr_test.go", "TestConstExpr_with_Function_error"): (
+        dotnet_test("tests/Expr.Tests/Optimization/ConstantFoldTests.cs", "Constant_function_failures_are_wrapped_with_source_location"),
+    ),
+    ("expr_test.go", "TestConstExpr_before_Function"): (
+        dotnet_test("tests/Expr.Tests/Parity/UpstreamRegressionParityTests.cs", "Constant_function_failures_and_registration_errors_are_structured"),
+    ),
     ("expr_test.go", "ExampleAsKind"): (
         dotnet_test("tests/Expr.Tests/Parity/UpstreamRegressionParityTests.cs", "Expected_result_contracts_cover_typed_result_examples"),
     ),
@@ -434,6 +487,15 @@ PARITY_CLOSURE_EVIDENCE: dict[tuple[str, str], tuple[dict[str, str], ...]] = {
         dotnet_test("tests/Expr.Tests/Parity/UpstreamHostTypeParityTests.cs", "Issue461_nominal_string_wrapper_is_not_interchangeable_with_string"),
     ),
 }
+
+for registered_constant_symbol in (
+    "TestConstExpr_with_Function",
+    "TestConstExpr_with_Function_no_env",
+    "TestConstExpr_typed_literal_arguments",
+):
+    PARITY_CLOSURE_EVIDENCE[("expr_test.go", registered_constant_symbol)] = (
+        dotnet_test("tests/Expr.Tests/Optimization/ConstantFoldTests.cs", "Constant_functions_fold_after_their_arguments_and_preserve_location"),
+    )
 
 for constant_error_symbol in (
     "TestConstExpr_error_panic",
@@ -674,6 +736,46 @@ def classify(row: dict[str, Any], corpus: dict[tuple[str, str], list[str]]) -> d
                 dotnet_test("tests/Expr.Tests/Facade/PublicApiBehaviorCoverageTests.cs", "Public_dynamic_evaluation_supports_temporal_arithmetic_in_both_operand_orders"),
             ],
             note="Expression behavior is tested through the documented TimeSpan, DateTimeOffset, and TimeZoneInfo mappings.",
+        )
+        return result
+
+    if path == "test/fields/fields_test.go":
+        result.update(
+            disposition="platform_mapping",
+            granularity="file_family",
+            evidence=[
+                {"type": "documentation", "path": "docs/compatibility.md",
+                 "anchor": "Object membership with `in` uses the statically known CLR member table"},
+                dotnet_test("tests/Expr.Tests/Parity/UpstreamHostTypeParityTests.cs", "Typed_object_membership_uses_expr_names_without_reading_getters"),
+                dotnet_test("tests/Expr.Security.Tests/EvaluationSecurityTests.cs", "Any_typed_environment_value_cannot_discover_reflection_members"),
+            ],
+            note="Typed CLR access and membership share Expr aliases; unschematized object lookup remains unavailable.",
+        )
+        return result
+
+    if path == "expr_test.go" and symbol in {"TestAsKind_numbers", "TestAsKind_numbers_runtime_error"}:
+        result.update(
+            disposition="platform_mapping",
+            granularity="symbol",
+            evidence=[
+                {"type": "documentation", "path": "docs/compatibility.md",
+                 "anchor": "Expected numeric results use the canonical"},
+                dotnet_test("tests/Expr.Tests/Parity/UpstreamRegressionParityTests.cs", "Expected_result_contracts_cover_typed_result_examples"),
+            ],
+            note="Expected-result types use the canonical managed integer and floating-point widths.",
+        )
+        return result
+
+    if (path, symbol) == ("memory_budget_test.go", "TestMemoryBudget_large_env_strings"):
+        result.update(
+            disposition="platform_mapping",
+            granularity="symbol",
+            evidence=[
+                {"type": "documentation", "path": "docs/compatibility.md",
+                 "anchor": "Expr.NET charges full allocations for string outputs"},
+                dotnet_test("tests/Expr.Security.Tests/EvaluationSecurityTests.cs", "Large_host_strings_charge_full_allocations_when_concatenated"),
+            ],
+            note="The managed allocation budget charges the full output for string operations.",
         )
         return result
 

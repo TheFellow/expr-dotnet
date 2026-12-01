@@ -508,6 +508,13 @@ public sealed class ExprChecker
             return Error(node, $"{configuration.Environment?.EnvironmentType.FullName ?? "environment"} is not callable");
         }
 
+        if (node.Callee is IdentifierNode registered &&
+            configuration.Functions.TryGetValue(registered.Name, out ExprFunction? directFunction))
+        {
+            annotations[registered] = new ExprNodeSemantics(FunctionType(directFunction), directFunction);
+            return CheckFunctionCall(node, directFunction, node.Arguments.Select(Visit).ToArray());
+        }
+
         ExprTypeDescriptor callee = Visit(node.Callee);
         annotations.TryGetValue(node.Callee, out ExprNodeSemantics? calleeSemantics);
 

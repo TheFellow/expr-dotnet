@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-REVISION = "4b31df3a2e0eefec04c017a82a00e0f08541d3e4"
+REVISION = "c4b0946adf1fa530dddc5c0946f7cf74bfd680bb"
 CASE_SCHEMA = "expr.conformance.case/v1"
 RESULT_SCHEMA = "expr.conformance.result/v1"
 REPOSITORY = "https://github.com/expr-lang/expr"

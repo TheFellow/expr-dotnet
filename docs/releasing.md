@@ -34,8 +34,8 @@ a temporary fallback rather than a full-account or non-expiring key.
 Package versions are derived from tags. For example:
 
 ```sh
-git tag -a v0.4.0 -m "Expr 0.4.0"
-git push origin v0.4.0
+git tag -a v0.5.0 -m "Expr 0.5.0"
+git push origin v0.5.0
 ```
 
 The release workflow validates formatting, builds and tests the solution,

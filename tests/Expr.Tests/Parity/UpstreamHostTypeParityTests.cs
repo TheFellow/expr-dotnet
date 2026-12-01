@@ -61,6 +61,28 @@ public sealed class UpstreamHostTypeParityTests
         public int Hidden => 1;
     }
 
+    [Theory]
+    [InlineData("filter(items, true)[0].Value", 1)]
+    [InlineData("filter(items, true)[-1].Value", 2)]
+    [InlineData("find(items, true).Value", 1)]
+    [InlineData("findLast(items, true).Value", 2)]
+    public void Filter_and_find_keep_typed_member_bindings(string source, int expected)
+    {
+        var environment = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["items"] = new[] { new FilteredFixture(1), new FilteredFixture(2) },
+        };
+        var configuration = ExprConfiguration.Default.WithEnvironment(ExprEnvironmentSchema.FromDictionary(environment));
+
+        Assert.Equal(expected, ExprEngine.Evaluate(
+            source,
+            environment,
+            configuration,
+            cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    private sealed record FilteredFixture(int Value);
+
     [Fact]
     public void Issue105_explicit_schema_promotes_unambiguous_nested_members()
     {

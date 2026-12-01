@@ -52,7 +52,7 @@ dotnet test tests/Expr.Tests/Expr.Tests.csproj --configuration Release --filter 
 numbers, including exact top-level Go test declarations. It also proves that
 `inventory/builtins.json` matches the declaration
 order in pinned `builtin.Builtins` and that every registered name has a corpus
-call. The same command validates the complete 687-symbol upstream traceability
+call. The same command validates the complete 536-symbol upstream traceability
 inventory and reports its explicit gaps. It then executes every case with the
 pinned oracle and diffs normalized outcomes. `refresh_expected.py` emits
 regenerated JSONL to standard output by default; `--write` performs an atomic
@@ -65,17 +65,17 @@ the case does not explicitly select an optimization mode.
 
 ## Coverage and traceability
 
-The differential corpus contains 137 cases: 125 successes and 12 expected failures.
+The differential corpus contains 146 cases, including 131 successes and 15 expected failures.
 It spans literals, precedence and control flow, JSON-compatible host
 environments, access and slicing, predicates, portable configuration, and all
-71 built-ins registered by the pinned revision (with `bitnot` also exercised as
+73 built-ins registered by the pinned revision (with `bitnot` also exercised as
 a nested call). Cases point back to the upstream test that motivated them.
 
 The corpus is one part of the broader parity evidence. The inventory at
 `inventory/upstream-tests.json` maps every named upstream test, example,
 benchmark, and fuzz entry point to a differential case, focused .NET test,
 benchmark, reviewed platform mapping, or embedded Go support package. The
-current pinned inventory covers all 687 entry points with zero explicit gaps;
+current pinned inventory covers all 536 entry points with zero explicit gaps;
 CI and release builds enforce that state with `--require-no-gaps`.
 
 See `docs/upstream-test-traceability.md` for the disposition counts and the

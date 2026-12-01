@@ -33,7 +33,7 @@
       "required": ["repository", "revision", "path", "test", "line"],
       "properties": {
         "repository": { "const": "https://github.com/expr-lang/expr" },
-        "revision": { "const": "4b31df3a2e0eefec04c017a82a00e0f08541d3e4" },
+        "revision": { "const": "c4b0946adf1fa530dddc5c0946f7cf74bfd680bb" },
         "path": { "type": "string", "minLength": 1 },
         "test": { "type": "string", "minLength": 1 },
         "line": { "type": "integer", "minimum": 1 }

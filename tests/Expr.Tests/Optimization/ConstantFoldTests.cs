@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Expr.Checking;
 using Expr.Configuration;
 using Expr.Optimization;
@@ -102,6 +103,32 @@ public sealed class ConstantFoldTests : OptimizerTestBase
         var constant = Assert.IsType<ConstantNode>(result.SyntaxTree.Root);
         Assert.Equal("HELLO", constant.Value);
         Assert.Equal(0, constant.Location.Start);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Registered_constant_functions_take_precedence_for_direct_calls(bool optimize)
+    {
+        var environment = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["add"] = (Func<long, long>)(value => value + 1),
+        };
+        var add = new ExprFunction(
+            "add",
+            [new ExprFunctionOverload([ExprTypes.Integer], ExprTypes.Integer)],
+            static arguments => (long)arguments[0]! + 10);
+        ExprConfiguration configuration = ExprConfiguration.Default
+            .WithEnvironment(ExprEnvironmentSchema.FromDictionary(environment))
+            .WithFunction(add)
+            .WithConstantFunction("add")
+            .WithOptimization(optimize);
+
+        Assert.Equal(12L, ExprEngine.Evaluate(
+            "add(2)",
+            environment,
+            configuration,
+            cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]

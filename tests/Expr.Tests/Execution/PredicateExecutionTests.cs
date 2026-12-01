@@ -4,6 +4,7 @@ using System.Linq;
 using Expr.Configuration;
 using Expr.Execution;
 using Expr.Runtime;
+using Expr.Types;
 using Xunit;
 
 namespace Expr.Tests.Execution;
@@ -81,6 +82,36 @@ public sealed class PredicateExecutionTests
         AssertArray([1L, 2L], sorted[0]);
         AssertArray([4L, 3L], sorted[1]);
         AssertArray([], sorted[2]);
+    }
+
+    [Fact]
+    public void Aggregate_evaluates_collection_argument_and_predicate_in_order()
+    {
+        var calls = new List<string>();
+        var collection = new ExprFunction("collection",
+            [new ExprFunctionOverload([ExprTypes.Any, ExprTypes.Integer], ExprTypes.Any)],
+            arguments =>
+            {
+                calls.Add($"collection:{arguments[1]}");
+                return arguments[0];
+            });
+        ExprFunction RecordIndex(string name) => new(name,
+            [new ExprFunctionOverload([ExprTypes.Integer], ExprTypes.Integer)],
+            arguments =>
+            {
+                calls.Add($"{name}:{arguments[0]}");
+                return arguments[0];
+            });
+        var configuration = ExprConfiguration.Default
+            .WithFunction(collection)
+            .WithFunction(RecordIndex("argument"))
+            .WithFunction(RecordIndex("step"));
+
+        AssertArray([31L, 1L], ExprEngine.Evaluate(
+            "map([[10, 20], []], reduce(collection(#, #index), #acc + # + step(#index), argument(#index)))",
+            configuration: configuration,
+            cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(["collection:0", "argument:0", "step:0", "step:1", "collection:1", "argument:1"], calls);
     }
 
     [Fact]
