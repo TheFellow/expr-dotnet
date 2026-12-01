@@ -272,6 +272,12 @@ internal static class ExprBuiltinDefinitions
 
     private static ExprTypeDescriptor ValidateDate(ReadOnlySpan<ExprTypeDescriptor> arguments)
     {
+        if (arguments.Length is 1 && arguments[0] is ObjectTypeDescriptor { ClrType: var type } &&
+            type == typeof(TimeZoneInfo))
+        {
+            throw new ExprRuntimeException("invalid number of arguments (expected at least 1 and at most 3, got 0)");
+        }
+
         if (arguments.Length is < 1 or > 4)
         {
             throw new ExprRuntimeException(

@@ -564,14 +564,24 @@ public static class ExprCompiler
                     return;
             }
 
+            ExprFunction function = ResolveBuiltin(node);
+            bool uncheckedFast = IsUncheckedFastBuiltin(node, function);
+            if (Semantics(node) is null &&
+                !function.EnforceRuntimeArity &&
+                MissingBuiltinArguments(function, node.Arguments.Count, uncheckedFast) is string arityError)
+            {
+                EmitPush(node, new ExprErrorOperand(arityError));
+                Emit(node, ExprOpcode.OpThrow);
+                return;
+            }
+
             foreach (SyntaxNode argument in node.Arguments)
             {
                 CompileValue(argument);
             }
 
-            ExprFunction function = ResolveBuiltin(node);
             int functionIndex = AddFunction(function);
-            if (IsUncheckedFastBuiltin(node, function))
+            if (uncheckedFast)
             {
                 // Expr's Fast builtins are unary VM operations even when an
                 // unchecked subtree contains more syntactic arguments. All
@@ -1033,8 +1043,41 @@ public static class ExprCompiler
             }
 
             return node.Name is
-                "len" or "type" or "abs" or "ceil" or "floor" or "round" or
+                "len" or "type" or "abs" or "log2" or "ceil" or "floor" or "round" or
                 "int" or "float" or "string" or "upper" or "lower";
+        }
+
+        private static string? MissingBuiltinArguments(ExprFunction function, int count, bool fast)
+        {
+            int minimum = fast || function.Name is "max" or "min" or "mean" or "median"
+                ? 1
+                : function.Overloads.Min(static item => item.Parameters.Count - (item.IsVariadic ? 1 : 0));
+            if (count >= minimum)
+            {
+                return null;
+            }
+
+            string expected;
+            if (fast)
+            {
+                expected = "1";
+            }
+            else if (function.Overloads.Any(static item => item.IsVariadic))
+            {
+                expected = $"at least {minimum}";
+            }
+            else
+            {
+                int maximum = function.Overloads.Max(static item => item.Parameters.Count);
+                expected = (maximum - minimum) switch
+                {
+                    0 => $"{minimum}",
+                    1 => $"{minimum} or {maximum}",
+                    _ => $"{minimum} to {maximum}",
+                };
+            }
+
+            return $"invalid number of arguments for {function.Name} (expected {expected}, got {count})";
         }
 
         private void EmitFunctionCall(SyntaxNode node, ExprFunction function, int argumentCount)

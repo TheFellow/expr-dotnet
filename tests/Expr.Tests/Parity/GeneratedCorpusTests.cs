@@ -138,6 +138,30 @@ public sealed class GeneratedCorpusTests
         Assert.Equal([1L, -2L], observed);
     }
 
+    [Theory]
+    [InlineData("abs()", "expected 1")]
+    [InlineData("join()", "expected 1 or 2")]
+    [InlineData("reverse()", "expected 1")]
+    [InlineData("min()", "expected at least 1")]
+    public void Unchecked_builtins_report_missing_arguments(string call, string expectation)
+    {
+        var environment = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["target"] = (Func<object?, object?>)(value => value),
+        };
+        var schema = new ExprEnvironmentSchemaBuilder<Dictionary<string, object?>>()
+            .Member("target", static value => value["target"], Expr.Types.ExprTypes.Any)
+            .Build();
+        ExprConfiguration configuration = ExprConfiguration.Default.WithEnvironment(schema);
+        var error = Assert.Throws<Expr.Execution.ExprExecutionException>(() => ExprEngine.Evaluate(
+            $"target({call})",
+            environment,
+            configuration,
+            cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Contains(expectation, error.Message, StringComparison.Ordinal);
+    }
+
     private static Dictionary<string, object?> CreateEnvironment() =>
         new(StringComparer.Ordinal)
         {
