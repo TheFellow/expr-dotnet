@@ -825,7 +825,12 @@ public sealed class SyntaxParser
                         to = ParseExpression(0);
                     }
 
-                    node = Create(new SliceNode(node, null, to, postfix.Location));
+                    node = Create(new SliceNode(node, null, to, postfix.Location) { Optional = optional });
+                    if (optional)
+                    {
+                        node = Create(new ChainNode(node, postfix.Location));
+                    }
+
                     Expect(TokenKind.Bracket, "]");
                     continue;
                 }
@@ -839,15 +844,16 @@ public sealed class SyntaxParser
                         to = ParseExpression(0);
                     }
 
-                    node = Create(new SliceNode(node, from, to, postfix.Location));
+                    node = Create(new SliceNode(node, from, to, postfix.Location) { Optional = optional });
                 }
                 else
                 {
                     node = Create(new MemberNode(node, from, optional, false, postfix.Location));
-                    if (optional)
-                    {
-                        node = Create(new ChainNode(node, postfix.Location));
-                    }
+                }
+
+                if (optional)
+                {
+                    node = Create(new ChainNode(node, postfix.Location));
                 }
 
                 Expect(TokenKind.Bracket, "]");

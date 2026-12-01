@@ -402,7 +402,7 @@ public static class ExprCompiler
             }
 
             CompileValue(node.Target);
-            EmitOptionalJump(node);
+            EmitOptionalJump(node, node.Optional);
 
             if (binding is ExprMemberBinding.ClrMethod)
             {
@@ -420,9 +420,9 @@ public static class ExprCompiler
             Emit(node, ExprOpcode.OpFetch);
         }
 
-        private void EmitOptionalJump(MemberNode node)
+        private void EmitOptionalJump(SyntaxNode node, bool optional)
         {
-            if (!node.Optional || optionalChains.Count is 0)
+            if (!optional || optionalChains.Count is 0)
             {
                 return;
             }
@@ -434,6 +434,7 @@ public static class ExprCompiler
         private void CompileSlice(SliceNode node)
         {
             CompileValue(node.Target);
+            EmitOptionalJump(node, node.Optional);
             if (node.To is null)
             {
                 Emit(node, ExprOpcode.OpLen);

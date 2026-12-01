@@ -266,6 +266,9 @@ public sealed record SliceNode(
     SyntaxNode? To,
     SourceLocation Location) : SyntaxNode(Location)
 {
+    /// <summary>Gets whether the slice is skipped when its target is nil.</summary>
+    public bool Optional { get; init; }
+
     /// <summary>Gets the value being sliced.</summary>
     public SyntaxNode Target
     {

@@ -471,6 +471,11 @@ public sealed class ExprChecker
             }
         }
 
+        if (node.Optional && target.Kind is ExprTypeKind.Nil)
+        {
+            return ExprTypes.Any;
+        }
+
         return target.Kind is ExprTypeKind.String or ExprTypeKind.Array
             ? target
             : Error(node, $"cannot slice {target}");

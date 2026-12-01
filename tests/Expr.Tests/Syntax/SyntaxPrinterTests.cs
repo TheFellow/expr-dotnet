@@ -343,6 +343,28 @@ public sealed class SyntaxPrinterTests
             cancellationToken: TestContext.Current.CancellationToken)));
     }
 
+    [Theory]
+    [InlineData("(nil)?.[0:1]")]
+    [InlineData("(nil)?.[:1]")]
+    [InlineData("(nil)?.[1:]")]
+    [InlineData("(nil)?.[:]")]
+    public void Optional_slices_round_trip_and_skip_bounds(string source)
+    {
+        var chain = Assert.IsType<ChainNode>(ExprEngine.Parse(source).Root);
+        Assert.True(Assert.IsType<SliceNode>(chain.Expression).Optional);
+        Assert.Equal(source, SyntaxPrinter.Print(chain));
+        Assert.Null(ExprEngine.Evaluate(source, cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData("(1)?.[0:1]", "cannot slice")]
+    [InlineData("(nil)?.[true:false]", "non-integer slice index")]
+    public void Optional_slices_still_check_the_target_and_bounds(string source, string diagnostic)
+    {
+        var error = Assert.Throws<Expr.Checking.ExprCheckException>(() => ExprEngine.Compile(source));
+        Assert.Contains(diagnostic, error.Message, StringComparison.Ordinal);
+    }
+
     private static void AssertEquivalent(SyntaxNode expected, SyntaxNode actual)
     {
         Assert.Equal(expected.GetType(), actual.GetType());
@@ -391,6 +413,7 @@ public sealed class SyntaxPrinterTests
                 break;
             case SliceNode left:
                 var rightSlice = Assert.IsType<SliceNode>(actual);
+                Assert.Equal(left.Optional, rightSlice.Optional);
                 AssertEquivalent(left.Target, rightSlice.Target);
                 AssertOptionalEquivalent(left.From, rightSlice.From);
                 AssertOptionalEquivalent(left.To, rightSlice.To);

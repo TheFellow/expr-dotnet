@@ -274,7 +274,7 @@ public static class SyntaxPrinter
                     break;
                 case SliceNode slice:
                     AppendPostfixTarget(builder, slice.Target, depth + 1);
-                    builder.Append('[');
+                    builder.Append(slice.Optional ? "?.[" : "[");
                     if (slice.From is not null)
                     {
                         AppendGroupedExpression(builder, slice.From, depth + 1);
