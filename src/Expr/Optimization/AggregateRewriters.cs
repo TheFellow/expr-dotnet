@@ -143,10 +143,10 @@ internal sealed class SumArrayRewriter(int maximumDepth) : OptimizationRewriter(
             return node;
         }
 
-        SyntaxNode expression = array.Elements[^1];
-        for (var index = array.Elements.Count - 2; index >= 0; index--)
+        SyntaxNode expression = array.Elements[0];
+        for (var index = 1; index < array.Elements.Count; index++)
         {
-            expression = new BinaryNode("+", array.Elements[index], expression, node.Location);
+            expression = new BinaryNode("+", expression, array.Elements[index], node.Location);
         }
 
         return Replace(node, expression);

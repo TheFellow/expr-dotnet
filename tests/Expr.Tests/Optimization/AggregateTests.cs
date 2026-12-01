@@ -1,4 +1,8 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
+using Expr.Configuration;
+using Expr.Runtime;
 using Expr.Syntax;
 using Xunit;
 
@@ -36,14 +40,36 @@ public sealed class AggregateTests : OptimizerTestBase
     }
 
     [Fact]
-    public void Sum_array_becomes_right_associative_addition()
+    public void Sum_array_becomes_left_associative_addition()
     {
         var result = Assert.IsType<BinaryNode>(Optimize("sum([a,b,c])").SyntaxTree.Root);
 
-        Assert.Equal("a", Assert.IsType<IdentifierNode>(result.Left).Name);
-        var right = Assert.IsType<BinaryNode>(result.Right);
-        Assert.Equal("b", Assert.IsType<IdentifierNode>(right.Left).Name);
-        Assert.Equal("c", Assert.IsType<IdentifierNode>(right.Right).Name);
+        var left = Assert.IsType<BinaryNode>(result.Left);
+        Assert.Equal("a", Assert.IsType<IdentifierNode>(left.Left).Name);
+        Assert.Equal("b", Assert.IsType<IdentifierNode>(left.Right).Name);
+        Assert.Equal("c", Assert.IsType<IdentifierNode>(result.Right).Name);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Sum_array_preserves_floating_point_addition_order(bool optimize)
+    {
+        var environment = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["a"] = 1e16,
+            ["b"] = -1e16,
+            ["c"] = 1D,
+        };
+        var configuration = ExprConfiguration.Default
+            .WithEnvironment(ExprEnvironmentSchema.FromDictionary(environment))
+            .WithOptimization(optimize);
+
+        Assert.Equal(1D, ExprEngine.Evaluate(
+            "sum([a, b, c])",
+            environment,
+            configuration,
+            cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
