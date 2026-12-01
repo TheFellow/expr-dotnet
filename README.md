@@ -16,7 +16,7 @@ Expr targets .NET 11 and C# 15.
 ## Install
 
 ```sh
-dotnet add package Expr --version 0.4.0-preview.1
+dotnet add package Expr --version 0.4.0
 ```
 
 ## Quick start
