@@ -122,6 +122,29 @@ public sealed class EvaluationSecurityTests
         Assert.Equal(0, hostile.EnumerationAttempts);
     }
 
+    [Theory]
+    [InlineData(15)]
+    [InlineData(16)]
+    public void Reverse_checks_the_evaluation_budget_before_reading_array_items(int budget)
+    {
+        var hostile = new HostileArray(16);
+        var schema = new ExprEnvironmentSchemaBuilder<ArrayEnvironment>()
+            .Member("items", static environment => environment.Items, ExprTypes.ArrayOf(ExprTypes.Any))
+            .Build();
+        CompiledExpression expression = ExprEngine.Compile(
+            "reverse(items)",
+            ExprConfiguration.Default.WithEnvironment(schema));
+
+        var error = Assert.Throws<ExprExecutionException>(() => expression.Run(
+            new ArrayEnvironment(hostile),
+            new ExprEvaluationOptions { MemoryBudget = (ulong)budget },
+            TestContext.Current.CancellationToken));
+
+        Assert.Contains("memory budget exceeded", error.Message, StringComparison.Ordinal);
+        Assert.Equal(0, hostile.IndexAttempts);
+        Assert.Equal(0, hostile.EnumerationAttempts);
+    }
+
     [Fact]
     public void Explicit_schema_and_member_attributes_bound_the_checked_member_surface()
     {

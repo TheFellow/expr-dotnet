@@ -258,6 +258,9 @@ internal static class ExprBuiltinCollections
         return Result(new ExprMap(values), values.Count);
     }
 
+    public static ulong EstimateReverse(ReadOnlySpan<object?> arguments) =>
+        checked((ulong)RequireArray(arguments[0], "reverse").Count);
+
     public static ExprInvocationResult Reverse(ReadOnlySpan<object?> arguments, ExprBuiltinOptions options)
     {
         IExprArray array = RequireArray(arguments[0], "reverse");
