@@ -678,7 +678,8 @@ public static class SyntaxPrinter
         {
             if (!float.IsFinite(value))
             {
-                throw new NotSupportedException("Non-finite floating-point constants cannot be represented as Expr source.");
+                AppendNonFinite(builder, value);
+                return;
             }
 
             AppendFloatingPointText(builder, value.ToString("R", CultureInfo.InvariantCulture));
@@ -688,10 +689,21 @@ public static class SyntaxPrinter
         {
             if (!double.IsFinite(value))
             {
-                throw new NotSupportedException("Non-finite floating-point constants cannot be represented as Expr source.");
+                AppendNonFinite(builder, value);
+                return;
             }
 
             AppendFloatingPointText(builder, value.ToString("R", CultureInfo.InvariantCulture));
+        }
+
+        private static void AppendNonFinite(StringBuilder builder, double value)
+        {
+            builder.Append(value switch
+            {
+                double.PositiveInfinity => "(1.0 / 0.0)",
+                double.NegativeInfinity => "(-1.0 / 0.0)",
+                _ => "(0.0 / 0.0)",
+            });
         }
 
         private static void AppendFloatingPointText(StringBuilder builder, string value)

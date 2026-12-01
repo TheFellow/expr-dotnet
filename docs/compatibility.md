@@ -37,6 +37,9 @@ expressions, Unicode handling, and native collection types as each area lands.
   `fromBase64` result containing invalid UTF-8 uses replacement characters;
   callers that require arbitrary binary values should keep them Base64-encoded
   at the expression boundary.
+- The .NET syntax printer emits parenthesized division expressions for NaN and
+  infinities in AST constants. This produces evaluable Expr source where Go's
+  constant printer emits a diagnostic representation.
 - Unschematized values typed as `any` do not expose arbitrary CLR members or
   methods. Consumers register a typed environment schema when expressions need
   host-object access. This is an intentional security boundary: it prevents an

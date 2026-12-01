@@ -313,8 +313,6 @@ public sealed class SyntaxPrinterTests
 
         Assert.Throws<NotSupportedException>(() => SyntaxPrinter.Print(new StringNode("\ud800", default)));
         Assert.Throws<NotSupportedException>(() => SyntaxPrinter.Print(new ConstantNode(ulong.MaxValue, default)));
-        Assert.Throws<NotSupportedException>(() => SyntaxPrinter.Print(new ConstantNode(float.NaN, default)));
-        Assert.Throws<NotSupportedException>(() => SyntaxPrinter.Print(new ConstantNode(double.PositiveInfinity, default)));
         Assert.Throws<NotSupportedException>(() => SyntaxPrinter.Print(new ConstantNode(new object(), default)));
         Assert.Throws<NotSupportedException>(() => SyntaxPrinter.Print(
             new ConstantNode(new Dictionary<object, object?> { [1] = "x" }, default)));
@@ -326,6 +324,23 @@ public sealed class SyntaxPrinterTests
         Assert.Throws<InvalidOperationException>(() => SyntaxPrinter.Print(
             new ConstantNode(new object?[] { 1L, 2L }, default),
             new SyntaxPrinterOptions { MaximumNodeCount = 2 }));
+    }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void Non_finite_constants_round_trip_as_arithmetic(double value)
+    {
+        var constant = new ConstantNode(value, default);
+        var sequence = new ConstantNode(new[] { (float)value }, default);
+
+        Assert.Equal(value, Assert.IsType<double>(ExprEngine.Evaluate(
+            SyntaxPrinter.Print(constant),
+            cancellationToken: TestContext.Current.CancellationToken)));
+        Assert.Equal(value, Assert.IsType<double>(ExprEngine.Evaluate(
+            SyntaxPrinter.Print(sequence) + "[0]",
+            cancellationToken: TestContext.Current.CancellationToken)));
     }
 
     private static void AssertEquivalent(SyntaxNode expected, SyntaxNode actual)
