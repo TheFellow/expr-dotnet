@@ -317,15 +317,40 @@ internal static class ExprBuiltinCollections
 
     public static ExprInvocationResult Unique(ReadOnlySpan<object?> arguments, ExprBuiltinOptions options)
     {
+        const int IndexThreshold = 16;
         IExprArray array = RequireArray(arguments[0], "uniq");
-        var values = new List<object?>(array.Count);
+        var values = new List<object?>(Math.Min(array.Count, IndexThreshold));
+        HashSet<string>? strings = null;
+        List<object?>? otherValues = null;
         foreach (object? value in array)
         {
-            if (!values.Exists(existing => ExprValue.Equal(existing, value)))
+            if (strings is null && values.Count >= IndexThreshold && value is string)
             {
-                EnsureAllocation(values.Count + 1, options);
-                values.Add(value);
+                strings = new HashSet<string>(values.OfType<string>(), StringComparer.Ordinal);
+                otherValues = values.FindAll(static item => item is not string);
             }
+
+            if (value is string text && strings is not null)
+            {
+                if (strings.Contains(text) || otherValues!.Exists(existing => ExprValue.Equal(existing, value)))
+                {
+                    continue;
+                }
+
+                _ = strings.Add(text);
+            }
+            else
+            {
+                if (values.Exists(existing => ExprValue.Equal(existing, value)))
+                {
+                    continue;
+                }
+
+                otherValues?.Add(value);
+            }
+
+            EnsureAllocation(values.Count + 1, options);
+            values.Add(value);
         }
 
         return Result(new ExprArray(values), values.Count);

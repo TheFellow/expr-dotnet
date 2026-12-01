@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using Expr.Builtins;
 using Expr.Runtime;
 using Xunit;
@@ -214,6 +216,15 @@ public sealed class BuiltinCollectionTests
         Assert.Collection(result,
             entry => Assert.Equal("first", entry.Value),
             entry => Assert.Equal("second", entry.Value));
+    }
+
+    [Fact]
+    public void Unique_indexes_ordinal_strings_and_keeps_first_occurrence_order()
+    {
+        string[] distinct = [.. Enumerable.Range(0, 32).Select(static i => i.ToString(CultureInfo.InvariantCulture)), "A", "a"];
+        string[] values = [.. distinct, .. distinct.Reverse()];
+
+        Assert.Equal(distinct, Values(Invoke("uniq", (object?)values)));
     }
 
     private object? Invoke(string name, params object?[] arguments) => library.Get(name).Invoke(arguments).Value;
