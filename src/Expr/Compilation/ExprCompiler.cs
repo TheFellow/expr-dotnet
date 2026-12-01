@@ -207,7 +207,8 @@ public static class ExprCompiler
                 return;
             }
 
-            if (string.Equals(node.Name, "$env", StringComparison.Ordinal))
+            if (string.Equals(node.Name, "$env", StringComparison.Ordinal) &&
+                !configuration.DisabledBuiltins.Contains("$env"))
             {
                 Emit(node, ExprOpcode.OpLoadEnv);
                 return;
@@ -395,7 +396,9 @@ public static class ExprCompiler
         {
             ExprNodeSemantics? semantics = Semantics(node);
             ExprMemberBinding? binding = semantics?.Member;
-            if (node.Target is IdentifierNode { Name: "$env" } && binding is not null)
+            if (node.Target is IdentifierNode { Name: "$env" } &&
+                !configuration.DisabledBuiltins.Contains("$env") &&
+                binding is not null)
             {
                 Emit(node, ExprOpcode.OpLoadField, AddConstant(MemberOperand(binding)));
                 return;

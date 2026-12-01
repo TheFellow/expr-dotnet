@@ -92,6 +92,37 @@ public sealed class ExprEngineTests
         Assert.IsType<BuiltinNode>(ExprEngine.Parse(source, allDisabled.EnableBuiltin(name)).Root);
     }
 
+    [Theory]
+    [InlineData("$env")]
+    [InlineData("$env.foo")]
+    [InlineData("get($env, 'foo')")]
+    [InlineData("$env()")]
+    public void Disabled_environment_variable_uses_normal_identifier_lookup(string source)
+    {
+        ExprConfiguration configuration = ExprConfiguration.Default.DisableBuiltin("$env");
+
+        var error = Assert.Throws<ExprCheckException>(() => ExprEngine.Compile(source, configuration));
+        Assert.Contains("unknown name $env", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Disabled_environment_variable_can_resolve_to_an_environment_member()
+    {
+        var environment = new System.Collections.Generic.Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["$env"] = 42L,
+        };
+        ExprConfiguration configuration = ExprConfiguration.Default
+            .WithEnvironment(ExprEnvironmentSchema.FromDictionary(environment))
+            .DisableBuiltin("$env");
+
+        Assert.Equal(42L, ExprEngine.Evaluate(
+            "$env",
+            environment,
+            configuration,
+            cancellationToken: TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     public void Replaced_builtin_table_is_reflected_by_parser_classification()
     {

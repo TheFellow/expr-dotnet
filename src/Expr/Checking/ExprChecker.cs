@@ -204,7 +204,8 @@ public sealed class ExprChecker
             }
         }
 
-        if (string.Equals(node.Name, "$env", StringComparison.Ordinal))
+        if (string.Equals(node.Name, "$env", StringComparison.Ordinal) &&
+            !configuration.DisabledBuiltins.Contains("$env"))
         {
             return ExprTypes.Any;
         }
@@ -331,7 +332,8 @@ public sealed class ExprChecker
 
     private ExprTypeDescriptor VisitMember(MemberNode node)
     {
-        if (node.Target is IdentifierNode { Name: "$env" })
+        if (node.Target is IdentifierNode { Name: "$env" } &&
+            !configuration.DisabledBuiltins.Contains("$env"))
         {
             _ = Visit(node.Target);
             if (node.Property is not StringNode environmentName)
@@ -483,7 +485,8 @@ public sealed class ExprChecker
 
     private ExprTypeDescriptor VisitCall(CallNode node)
     {
-        if (node.Callee is IdentifierNode { Name: "$env" })
+        if (node.Callee is IdentifierNode { Name: "$env" } &&
+            !configuration.DisabledBuiltins.Contains("$env"))
         {
             return Error(node, $"{configuration.Environment?.EnvironmentType.FullName ?? "environment"} is not callable");
         }
