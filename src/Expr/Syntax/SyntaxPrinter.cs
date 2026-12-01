@@ -88,6 +88,8 @@ public static class SyntaxPrinter
 
     private static bool IsBoolean(string value) => value is "and" or "or" or "&&" or "||";
 
+    private static bool IsComparison(string value) => value is "<" or ">" or ">=" or "<=";
+
     private static bool IsValidIdentifier(string value)
     {
         var runes = value.EnumerateRunes().ToArray();
@@ -297,7 +299,7 @@ public static class SyntaxPrinter
                     AppendArguments(builder, builtin.Arguments, depth);
                     break;
                 case PredicateNode predicate:
-                    if (predicate.Body is SequenceNode)
+                    if (predicate.Body is SequenceNode or MapNode)
                     {
                         builder.Append('{');
                         AppendNode(builder, predicate.Body, depth + 1);
@@ -359,6 +361,7 @@ public static class SyntaxPrinter
             }
 
             var wrap = unary.Operand is ConditionalNode or VariableDeclaratorNode or SequenceNode
+                || unary.Operand is UnaryNode inner && GetUnaryPrecedence(inner.Operator) < precedence
                 || unary.Operand is BinaryNode binary
                 && GetBinaryOperator(binary.Operator).Precedence < precedence;
             AppendPossiblyParenthesized(builder, unary.Operand, wrap, depth + 1);
@@ -372,6 +375,7 @@ public static class SyntaxPrinter
                 var rangeLeftWrap = binary.Left is ConditionalNode or VariableDeclaratorNode or SequenceNode
                     || binary.Left is BinaryNode left && GetBinaryOperator(left.Operator).Precedence < range.Precedence;
                 var rangeRightWrap = binary.Right is ConditionalNode or VariableDeclaratorNode or SequenceNode
+                    or MemberNode { Target: PointerNode { Name.Length: 0 } }
                     || binary.Right is BinaryNode right && GetBinaryOperator(right.Operator).Precedence <= range.Precedence;
                 AppendPossiblyParenthesized(builder, binary.Left, rangeLeftWrap, depth + 1);
                 builder.Append("..");
@@ -391,11 +395,17 @@ public static class SyntaxPrinter
                 var left = GetBinaryOperator(leftBinary.Operator);
                 leftWrap |= left.Precedence < current.Precedence
                     || left.Precedence == current.Precedence && current.RightAssociative
+                    || IsComparison(binary.Operator) && IsComparison(leftBinary.Operator)
                     || leftBinary.Operator == "??"
                     || IsBoolean(leftBinary.Operator) && leftBinary.Operator != binary.Operator;
             }
 
             var rightWrap = binary.Right is ConditionalNode or VariableDeclaratorNode or SequenceNode;
+            if (binary.Right is UnaryNode rightUnary && binary.Operator is not ("**" or "^"))
+            {
+                rightWrap |= GetUnaryPrecedence(rightUnary.Operator) < current.Precedence;
+            }
+
             if (binary.Right is BinaryNode rightBinary)
             {
                 var right = GetBinaryOperator(rightBinary.Operator);
@@ -422,7 +432,7 @@ public static class SyntaxPrinter
             }
 
             AppendPostfixTarget(builder, member.Target, depth + 1);
-            if (validName)
+            if (validName && (member.Target is not ChainNode || member.IsMethod))
             {
                 builder.Append(member.Optional ? "?." : ".");
                 builder.Append(((StringNode)member.Property).Value);
@@ -480,7 +490,7 @@ public static class SyntaxPrinter
         {
             if (pair.Key is StringNode key)
             {
-                if (IsValidIdentifier(key.Value))
+                if (IsValidIdentifier(key.Value) && !SyntaxLexer.IsOperatorWord(key.Value))
                 {
                     builder.Append(key.Value);
                 }
@@ -531,7 +541,7 @@ public static class SyntaxPrinter
         private void AppendPostfixTarget(StringBuilder builder, SyntaxNode target, int depth)
         {
             var wrap = target is NilNode or IntegerNode or FloatNode or BooleanNode or ConstantNode or UnaryNode or
-                BinaryNode or ConditionalNode or VariableDeclaratorNode or SequenceNode;
+                BinaryNode or ConditionalNode or VariableDeclaratorNode or SequenceNode or MapNode;
             AppendPossiblyParenthesized(builder, target, wrap, depth);
         }
 

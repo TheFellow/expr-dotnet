@@ -104,6 +104,21 @@ public sealed class SyntaxPrinterTests
         "let value = 1; value + 2; value",
         "if ready { [1, 2] } else { {result: nil} }",
         "{(prefix + suffix): fn()}",
+        "(a ? b : c)[1:]",
+        "(a < b) < c",
+        "a < b < c",
+        "(a?.b)[\"c\"]",
+        "(a?.[\"b\"])?.[\"c\"]",
+        "2.0 * a",
+        "map(a, 1..(.b))",
+        "(a * not b) * c",
+        "-(not a) * b",
+        "(a ** -b) * c",
+        "(let x = a; x); b",
+        "if (a; b) { c; d } else { e; f }",
+        "map(a, {{b: #}})",
+        "map(a, {{b: #}.b})",
+        "{\"not\": a, \"b c\": d}",
     ];
 
     [Theory]

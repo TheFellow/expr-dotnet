@@ -225,11 +225,13 @@ public sealed class SyntaxLexer
             return;
         }
 
-        var isOperator = word is "in" or "or" or "and" or "matches" or "contains" or
-            "startsWith" or "endsWith" or "let" ||
-            (!DisableIfOperator && word is "if" or "else");
+        bool isOperator = IsOperatorWord(word, DisableIfOperator);
         Emit(isOperator ? TokenKind.Operator : TokenKind.Identifier, word);
     }
+
+    internal static bool IsOperatorWord(string word, bool disableIf = false) =>
+        word is "in" or "or" or "and" or "not" or "matches" or "contains" or "startsWith" or "endsWith" or "let" ||
+        (!disableIf && word is "if" or "else");
 
     private void ScanNumber()
     {
