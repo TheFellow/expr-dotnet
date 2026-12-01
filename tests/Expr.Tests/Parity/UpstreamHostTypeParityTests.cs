@@ -11,6 +11,23 @@ namespace Expr.Tests.Parity;
 /// <summary>Covers nominal and promoted host-type regressions from the pinned Go suite.</summary>
 public sealed class UpstreamHostTypeParityTests
 {
+    [Fact]
+    public void Typed_object_membership_uses_expr_names_without_reading_getters()
+    {
+        var environment = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["item"] = new MembershipFixture(),
+            ["name"] = "tagged",
+        };
+        var configuration = ExprConfiguration.Default.WithEnvironment(ExprEnvironmentSchema.FromDictionary(environment));
+
+        Assert.Equal(true, ExprEngine.Evaluate(
+            "name in item && 'TaggedField' not in item && 'Hidden' not in item",
+            environment,
+            configuration,
+            cancellationToken: TestContext.Current.CancellationToken));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -33,6 +50,15 @@ public sealed class UpstreamHostTypeParityTests
             environment,
             configuration,
             cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    private sealed class MembershipFixture
+    {
+        [ExprMember("tagged")]
+        public int TaggedField => throw new InvalidOperationException("Membership cannot invoke the getter.");
+
+        [ExprMember(Ignore = true)]
+        public int Hidden => 1;
     }
 
     [Fact]

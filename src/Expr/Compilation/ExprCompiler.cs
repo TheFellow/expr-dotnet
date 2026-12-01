@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -300,6 +301,9 @@ public static class ExprCompiler
                 case "matches" when node.Right is StringNode pattern:
                     CompileConstantMatch(node, pattern);
                     return;
+                case "in" when Semantics(node.Right)?.Type is ObjectTypeDescriptor target:
+                    CompileObjectMembership(node, target.ClrType);
+                    return;
             }
 
             CompileValue(node.Left);
@@ -324,6 +328,18 @@ public static class ExprCompiler
                 ".." => ExprOpcode.OpRange,
                 _ => throw new UnreachableException($"The checker accepted unknown binary operator {node.Operator}."),
             });
+        }
+
+        private void CompileObjectMembership(BinaryNode node, Type targetType)
+        {
+            FrozenSet<string> names = ClrTypeModel.Get(targetType).Members.Keys.ToFrozenSet(StringComparer.Ordinal);
+            var membership = new ExprFunction(
+                "member membership",
+                [new ExprFunctionOverload([ExprTypes.Any, ExprTypes.Any], ExprTypes.Boolean)],
+                arguments => arguments[1] is not null && arguments[0] is string name && names.Contains(name));
+            CompileValue(node.Left);
+            CompileValue(node.Right);
+            EmitFunctionCall(node, membership, 2);
         }
 
         private void CompileEquality(BinaryNode node)

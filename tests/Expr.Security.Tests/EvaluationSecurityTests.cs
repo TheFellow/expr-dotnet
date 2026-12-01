@@ -68,6 +68,24 @@ public sealed class EvaluationSecurityTests
         Assert.Contains("memory budget exceeded", exception.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Large_host_strings_charge_full_allocations_when_concatenated()
+    {
+        var schema = new ExprEnvironmentSchemaBuilder<StringEnvironment>()
+            .Member("left", static environment => environment.Left, ExprTypes.String)
+            .Build();
+        CompiledExpression expression = ExprEngine.Compile(
+            "left + 'b'",
+            ExprConfiguration.Default.WithEnvironment(schema));
+
+        var error = Assert.Throws<ExprExecutionException>(() => expression.Run(
+            new StringEnvironment(new string('a', 32), string.Empty),
+            new ExprEvaluationOptions { MemoryBudget = 16 },
+            TestContext.Current.CancellationToken));
+
+        Assert.Contains("memory budget exceeded", error.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("replace(left, 'a', 'aa')")]
     [InlineData("upper(left)")]

@@ -48,6 +48,14 @@ expressions, Unicode handling, and native collection types as each area lands.
 - `get` accepts Expr maps, arrays, and strings. It does not reflect over an
   arbitrary CLR object; expose the desired member through a typed schema or
   adapt the object to an Expr map first.
+- Object membership with `in` uses the statically known CLR member table and
+  the Expr-visible names. It checks presence without invoking getters.
+- Expr.NET charges full allocations for string outputs. Go charges only
+  incremental growth for some string operations, so the same numeric budget
+  can reject a large string result earlier on .NET.
+- Expected numeric results use the canonical `long` and `double` widths.
+  Host invocation bindings perform explicit CLR-width conversions. Go's
+  `AsKind` API exposes individual numeric widths.
 - `toJSON` accepts Expr scalars, arrays, and maps. It does not enumerate an
   arbitrary object's getters because getters may execute host code. Consumers
   serialize or adapt domain objects explicitly at the trust boundary.
