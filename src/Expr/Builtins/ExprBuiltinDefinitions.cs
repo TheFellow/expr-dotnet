@@ -34,6 +34,7 @@ internal static class ExprBuiltinDefinitions
         Function("len", ExprBuiltinValues.Len, [O(ExprTypes.Integer, false, ExprTypes.Any)], ValidateLength),
         Function("type", ExprBuiltinValues.TypeName, [O(ExprTypes.String, false, ExprTypes.Any)]),
         Function("abs", ExprBuiltinValues.Abs, [O(ExprTypes.Any, false, ExprTypes.Any)], ValidateNumericIdentity),
+        Function("log2", ExprBuiltinValues.Log2, [O(ExprTypes.Float, false, ExprTypes.Any)], ValidateLog2),
         Function("ceil", ExprBuiltinValues.Ceil, [O(ExprTypes.Float, false, ExprTypes.Any)], ValidateNumericFloat),
         Function("floor", ExprBuiltinValues.Floor, [O(ExprTypes.Float, false, ExprTypes.Any)], ValidateNumericFloat),
         Function("round", ExprBuiltinValues.Round, [O(ExprTypes.Float, false, ExprTypes.Any)], ValidateNumericFloat),
@@ -202,6 +203,17 @@ internal static class ExprBuiltinDefinitions
         if (arguments[0].Kind is not (ExprTypeKind.Integer or ExprTypeKind.Float or ExprTypeKind.Any))
         {
             throw new ExprRuntimeException($"invalid numeric argument (type {arguments[0]})");
+        }
+
+        return ExprTypes.Float;
+    }
+
+    private static ExprTypeDescriptor ValidateLog2(ReadOnlySpan<ExprTypeDescriptor> arguments)
+    {
+        RequireArity(arguments, 1);
+        if (arguments[0].Kind is not (ExprTypeKind.Integer or ExprTypeKind.Float or ExprTypeKind.Any))
+        {
+            throw new ExprRuntimeException($"invalid argument for log2 (type {arguments[0]})");
         }
 
         return ExprTypes.Float;

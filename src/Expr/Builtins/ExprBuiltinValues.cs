@@ -73,6 +73,8 @@ internal static class ExprBuiltinValues
         _ => throw Error("abs", arguments[0]),
     };
 
+    public static object Log2(ReadOnlySpan<object?> arguments) => Math.Log2(ToDouble(arguments[0], "log2"));
+
     public static object Ceil(ReadOnlySpan<object?> arguments) => Math.Ceiling(ToDouble(arguments[0], "ceil"));
 
     public static object Floor(ReadOnlySpan<object?> arguments) => Math.Floor(ToDouble(arguments[0], "floor"));

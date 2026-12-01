@@ -170,7 +170,7 @@ public sealed class SyntaxParser
     {
         "all", "none", "any", "one", "filter", "map", "find", "findIndex", "findLast",
         "findLastIndex", "count", "sum", "groupBy", "sortBy", "reduce", "len", "type", "abs",
-        "ceil", "floor", "round", "int", "float", "string", "trim", "trimPrefix", "trimSuffix",
+        "log2", "ceil", "floor", "round", "int", "float", "string", "trim", "trimPrefix", "trimSuffix",
         "upper", "lower", "split", "splitAfter", "replace", "repeat", "join", "indexOf",
         "lastIndexOf", "hasPrefix", "hasSuffix", "max", "min", "mean", "median", "toJSON",
         "fromJSON", "toBase64", "fromBase64", "now", "duration", "date", "timezone", "first",

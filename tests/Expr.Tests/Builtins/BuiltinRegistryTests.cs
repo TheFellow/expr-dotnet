@@ -13,7 +13,7 @@ public sealed class BuiltinRegistryTests
     [
         "all", "none", "any", "one", "filter", "map", "find", "findIndex", "findLast",
         "findLastIndex", "count", "sum", "groupBy", "sortBy", "reduce", "len", "type",
-        "abs", "ceil", "floor", "round", "int", "float", "string", "trim", "trimPrefix",
+        "abs", "log2", "ceil", "floor", "round", "int", "float", "string", "trim", "trimPrefix",
         "trimSuffix", "upper", "lower", "split", "splitAfter", "replace", "repeat", "join",
         "indexOf", "lastIndexOf", "hasPrefix", "hasSuffix", "max", "min", "mean", "median",
         "toJSON", "fromJSON", "toBase64", "fromBase64", "now", "duration", "date", "timezone",
@@ -27,10 +27,31 @@ public sealed class BuiltinRegistryTests
     {
         ExprBuiltinLibrary library = ExprBuiltinLibrary.Standard;
 
-        Assert.Equal(71, library.Functions.Count);
+        Assert.Equal(ExpectedNames.Length, library.Functions.Count);
         Assert.Equal(ExpectedNames, library.Names);
         Assert.Equal(ExpectedNames, library.Functions.Select(static function => function.Name));
         Assert.Equal(ExpectedNames.Length, library.Names.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    [Theory]
+    [InlineData("log2(8)", 3D)]
+    [InlineData("log2(0.5)", -1D)]
+    [InlineData("log2(0)", double.NegativeInfinity)]
+    [InlineData("log2(-1)", double.NaN)]
+    public void Log2_returns_a_floating_point_result(string source, double expected)
+    {
+        Assert.Equal(expected, Assert.IsType<double>(ExprEngine.Evaluate(
+            source,
+            cancellationToken: TestContext.Current.CancellationToken)));
+    }
+
+    [Theory]
+    [InlineData("log2()", "expected 1, got 0")]
+    [InlineData("log2('foo')", "invalid argument for log2")]
+    public void Log2_checks_arity_and_type(string source, string message)
+    {
+        var error = Assert.Throws<Expr.Checking.ExprCheckException>(() => ExprEngine.Compile(source));
+        Assert.Contains(message, error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
