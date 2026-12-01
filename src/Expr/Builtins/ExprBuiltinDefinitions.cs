@@ -113,6 +113,8 @@ internal static class ExprBuiltinDefinitions
         Safe("values", arguments => ExprBuiltinCollections.Values(arguments, library.Options), [O(AnyArray, false, AnyMap)]),
         Safe("toPairs", arguments => ExprBuiltinCollections.ToPairs(arguments, library.Options), [O(AnyArray, false, AnyMap)]),
         Safe("fromPairs", arguments => ExprBuiltinCollections.FromPairs(arguments, library.Options), [O(AnyMap, false, AnyArray)]),
+        Safe("merge", arguments => ExprBuiltinCollections.Merge(arguments, library.Options),
+            [O(AnyMap, true, AnyMap, AnyMap, AnyMap)], validator: ValidateMerge),
         Safe("reverse", arguments => ExprBuiltinCollections.Reverse(arguments, library.Options), [O(AnyArray, false, AnyArray)]),
         Safe("uniq", arguments => ExprBuiltinCollections.Unique(arguments, library.Options), [O(AnyArray, false, AnyArray)]),
         Safe("concat", arguments => ExprBuiltinCollections.Concat(arguments, library.Options), [O(AnyArray, true, AnyArray)]),
@@ -246,6 +248,25 @@ internal static class ExprBuiltinDefinitions
     {
         RequireArity(arguments, 2);
         return arguments[0].Kind is ExprTypeKind.Any ? ExprTypes.Any : AnyArray;
+    }
+
+    private static ExprTypeDescriptor ValidateMerge(ReadOnlySpan<ExprTypeDescriptor> arguments)
+    {
+        if (arguments.Length < 2)
+        {
+            throw new ExprRuntimeException(
+                $"invalid number of arguments (expected at least 2, got {arguments.Length})");
+        }
+
+        foreach (ExprTypeDescriptor argument in arguments)
+        {
+            if (argument.Kind is not (ExprTypeKind.Any or ExprTypeKind.Map))
+            {
+                throw new ExprRuntimeException($"cannot merge {argument}");
+            }
+        }
+
+        return AnyMap;
     }
 
     private static ExprTypeDescriptor ValidateDate(ReadOnlySpan<ExprTypeDescriptor> arguments)

@@ -185,6 +185,37 @@ public sealed class BuiltinCollectionTests
         Assert.Equal("cannot take negative number of elements (got -1)", error.Message);
     }
 
+    [Fact]
+    public void Merge_preserves_key_types_and_uses_the_last_map_value()
+    {
+        var first = new Dictionary<int, string> { [1] = "original" };
+        var second = new Dictionary<object, object> { [1] = "replacement", ["1"] = 42L };
+        var result = Assert.IsAssignableFrom<IExprMap>(Invoke("merge", first, second));
+
+        Assert.Equal(2, result.Count);
+        Assert.True(result.TryGetValue(1, out object? integerKey));
+        Assert.Equal("replacement", integerKey);
+        Assert.True(result.TryGetValue("1", out object? stringKey));
+        Assert.Equal(42L, stringKey);
+        Assert.Equal("original", first[1]);
+        Assert.Equal(2L, ExprEngine.Evaluate("merge({a: 1}, {a: 2}).a",
+            cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void Merge_preserves_non_reflexive_keys_without_looking_them_up()
+    {
+        var first = new Dictionary<double, string> { [double.NaN] = "first" };
+        var second = new Dictionary<double, string> { [double.NaN] = "second" };
+        var result = Assert.IsAssignableFrom<IExprMap>(Invoke("merge", first, second));
+
+        Assert.Equal(2, result.Count);
+        Assert.False(result.TryGetValue(double.NaN, out _));
+        Assert.Collection(result,
+            entry => Assert.Equal("first", entry.Value),
+            entry => Assert.Equal("second", entry.Value));
+    }
+
     private object? Invoke(string name, params object?[] arguments) => library.Get(name).Invoke(arguments).Value;
 
     private static object?[] Values(object? value) => [.. Assert.IsAssignableFrom<IExprArray>(value)];

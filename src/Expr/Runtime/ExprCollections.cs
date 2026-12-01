@@ -116,6 +116,7 @@ public sealed class ExprArray : IExprArray, IReadOnlyList<object?>
 public sealed class ExprMap : IExprMap
 {
     private readonly IReadOnlyDictionary<object, object?> values;
+    private readonly KeyValuePair<object?, object?>[] nanEntries;
     private readonly bool hasNullKey;
     private readonly object? nullValue;
 
@@ -127,6 +128,7 @@ public sealed class ExprMap : IExprMap
     {
         ArgumentNullException.ThrowIfNull(values);
         var copy = new Dictionary<object, object?>();
+        List<KeyValuePair<object?, object?>>? nonReflexive = null;
         foreach ((object? key, object? value) in values)
         {
             if (key is null)
@@ -139,6 +141,10 @@ public sealed class ExprMap : IExprMap
                 hasNullKey = true;
                 nullValue = value;
             }
+            else if (IsNaNKey(key))
+            {
+                (nonReflexive ??= []).Add(new(key, value));
+            }
             else
             {
                 copy.Add(key, value);
@@ -146,6 +152,7 @@ public sealed class ExprMap : IExprMap
         }
 
         this.values = new ReadOnlyDictionary<object, object?>(copy);
+        nanEntries = nonReflexive?.ToArray() ?? [];
     }
 
     /// <inheritdoc />
@@ -155,7 +162,7 @@ public sealed class ExprMap : IExprMap
     public Type ValueType => typeof(object);
 
     /// <inheritdoc />
-    public int Count => values.Count + (hasNullKey ? 1 : 0);
+    public int Count => values.Count + nanEntries.Length + (hasNullKey ? 1 : 0);
 
     /// <inheritdoc />
     public bool TryGetValue(object? key, out object? value)
@@ -181,10 +188,23 @@ public sealed class ExprMap : IExprMap
         {
             yield return new KeyValuePair<object?, object?>(key, value);
         }
+
+        foreach (KeyValuePair<object?, object?> entry in nanEntries)
+        {
+            yield return entry;
+        }
     }
 
     /// <inheritdoc />
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    internal static bool IsNaNKey(object? key) => key switch
+    {
+        double value => double.IsNaN(value),
+        float value => float.IsNaN(value),
+        Half value => Half.IsNaN(value),
+        _ => false,
+    };
 }
 
 /// <summary>

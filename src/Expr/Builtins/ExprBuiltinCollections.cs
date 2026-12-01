@@ -271,6 +271,47 @@ internal static class ExprBuiltinCollections
         return Result(new ExprArray(values), values.Length);
     }
 
+    public static ExprInvocationResult Merge(ReadOnlySpan<object?> arguments, ExprBuiltinOptions options)
+    {
+        if (arguments.Length < 2)
+        {
+            throw new ExprRuntimeException(
+                $"invalid number of arguments (expected at least 2, got {arguments.Length})");
+        }
+
+        var values = new Dictionary<object, object?>();
+        var nanEntries = new List<KeyValuePair<object?, object?>>();
+        var nilKey = new object();
+        foreach (object? argument in arguments)
+        {
+            IExprMap map = RequireMap(argument, "merge");
+            foreach (KeyValuePair<object?, object?> entry in map)
+            {
+                if (ExprMap.IsNaNKey(entry.Key))
+                {
+                    EnsureAllocation((long)values.Count + nanEntries.Count + 1, options);
+                    nanEntries.Add(entry);
+                    continue;
+                }
+
+                object key = entry.Key ?? nilKey;
+                if (!values.ContainsKey(key))
+                {
+                    EnsureAllocation((long)values.Count + nanEntries.Count + 1, options);
+                }
+
+                values[key] = entry.Value;
+            }
+        }
+
+        var result = new ExprMap(values
+            .Select(pair => new KeyValuePair<object?, object?>(
+                ReferenceEquals(pair.Key, nilKey) ? null : pair.Key,
+                pair.Value))
+            .Concat(nanEntries));
+        return Result(result, result.Count);
+    }
+
     public static ExprInvocationResult Unique(ReadOnlySpan<object?> arguments, ExprBuiltinOptions options)
     {
         IExprArray array = RequireArray(arguments[0], "uniq");
