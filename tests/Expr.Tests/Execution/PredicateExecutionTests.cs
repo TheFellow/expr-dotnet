@@ -62,6 +62,27 @@ public sealed class PredicateExecutionTests
             Evaluate("filter([1, 2, 3], any([#], # > 1))"));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Aggregate_arguments_use_the_enclosing_predicate_scope(bool optimize)
+    {
+        ExprConfiguration configuration = ExprConfiguration.Default.WithOptimization(optimize);
+        object? EvaluateInScope(string source) => ExprEngine.Evaluate(
+            source,
+            configuration: configuration,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        AssertArray([30L, 71L, 2L], EvaluateInScope(
+            "map([[10, 20], [30, 40], []], reduce(#, #acc + #, #index))"));
+        Assert.Equal(106L, EvaluateInScope("reduce([10, 20], reduce([1, 2], #acc + #, #acc), 100)"));
+        var sorted = Assert.IsAssignableFrom<IExprArray>(EvaluateInScope(
+            "map([[2, 1], [3, 4], []], sortBy(#, #, #index == 0 ? 'asc' : 'desc'))"));
+        AssertArray([1L, 2L], sorted[0]);
+        AssertArray([4L, 3L], sorted[1]);
+        AssertArray([], sorted[2]);
+    }
+
     [Fact]
     public void Predicate_builtins_only_use_map_length_when_item_is_not_read()
     {

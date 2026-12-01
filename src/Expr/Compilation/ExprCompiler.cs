@@ -806,13 +806,13 @@ public static class ExprCompiler
 
         private void CompileSortBy(BuiltinNode node)
         {
-            CompilePredicateSource(node);
             if (node.Arguments.Count is 3)
             {
-                CompileValue(node.Arguments[2]);
+                CompilePredicateSourceWithArgument(node);
             }
             else
             {
+                CompilePredicateSource(node);
                 EmitPush(node, "asc");
             }
 
@@ -829,14 +829,14 @@ public static class ExprCompiler
 
         private void CompileReduce(BuiltinNode node)
         {
-            CompilePredicateSource(node);
             if (node.Arguments.Count is 3)
             {
-                CompileValue(node.Arguments[2]);
+                CompilePredicateSourceWithArgument(node);
                 Emit(node, ExprOpcode.OpSetAcc);
             }
             else
             {
+                CompilePredicateSource(node);
                 int empty = Emit(node, ExprOpcode.OpJumpIfEnd, JumpPlaceholder);
                 Emit(node, ExprOpcode.OpPointer);
                 Emit(node, ExprOpcode.OpIncrementIndex);
@@ -860,6 +860,16 @@ public static class ExprCompiler
         private void CompilePredicateSource(BuiltinNode node)
         {
             CompileValue(node.Arguments[0]);
+            Emit(node, ExprOpcode.OpBegin);
+        }
+
+        private void CompilePredicateSourceWithArgument(BuiltinNode node)
+        {
+            CompileValue(node.Arguments[0]);
+            int collectionSlot = variableCount++;
+            Emit(node, ExprOpcode.OpStore, collectionSlot);
+            CompileValue(node.Arguments[2]);
+            Emit(node, ExprOpcode.OpLoadVar, collectionSlot);
             Emit(node, ExprOpcode.OpBegin);
         }
 
