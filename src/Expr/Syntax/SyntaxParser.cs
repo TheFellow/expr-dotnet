@@ -170,11 +170,11 @@ public sealed class SyntaxParser
     {
         "all", "none", "any", "one", "filter", "map", "find", "findIndex", "findLast",
         "findLastIndex", "count", "sum", "groupBy", "sortBy", "reduce", "len", "type", "abs",
-        "ceil", "floor", "round", "int", "float", "string", "trim", "trimPrefix", "trimSuffix",
+        "log2", "ceil", "floor", "round", "int", "float", "string", "trim", "trimPrefix", "trimSuffix",
         "upper", "lower", "split", "splitAfter", "replace", "repeat", "join", "indexOf",
         "lastIndexOf", "hasPrefix", "hasSuffix", "max", "min", "mean", "median", "toJSON",
         "fromJSON", "toBase64", "fromBase64", "now", "duration", "date", "timezone", "first",
-        "last", "get", "take", "keys", "values", "toPairs", "fromPairs", "reverse", "uniq",
+        "last", "get", "take", "keys", "values", "toPairs", "fromPairs", "merge", "reverse", "uniq",
         "concat", "flatten", "sort", "bitand", "bitor", "bitxor", "bitnand", "bitshl",
         "bitshr", "bitushr", "bitnot",
     };
@@ -584,8 +584,14 @@ public sealed class SyntaxParser
         var arguments = initial.ToList();
         var initialArgumentCount = arguments.Count;
         var overridden = checkOverrides && options.OverriddenBuiltins.Contains(token.Value);
+        var disabled = options.DisabledBuiltins.Contains(token.Value);
         if (Predicates.TryGetValue(token.Value, out var signature) && !overridden)
         {
+            if (disabled)
+            {
+                Error(token, $"unknown name {token.Value}");
+            }
+
             Expect(TokenKind.Bracket, "(");
             if (arguments.Count == 0)
             {
@@ -628,7 +634,7 @@ public sealed class SyntaxParser
         }
 
         var parsedArguments = ParseArguments(arguments);
-        if (Builtins.Contains(token.Value) && !options.DisabledBuiltins.Contains(token.Value) && !overridden)
+        if (Builtins.Contains(token.Value) && !disabled && !overridden)
         {
             return Create(new BuiltinNode(token.Value, parsedArguments, token.Location));
         }
@@ -819,7 +825,12 @@ public sealed class SyntaxParser
                         to = ParseExpression(0);
                     }
 
-                    node = Create(new SliceNode(node, null, to, postfix.Location));
+                    node = Create(new SliceNode(node, null, to, postfix.Location) { Optional = optional });
+                    if (optional)
+                    {
+                        node = Create(new ChainNode(node, postfix.Location));
+                    }
+
                     Expect(TokenKind.Bracket, "]");
                     continue;
                 }
@@ -833,15 +844,16 @@ public sealed class SyntaxParser
                         to = ParseExpression(0);
                     }
 
-                    node = Create(new SliceNode(node, from, to, postfix.Location));
+                    node = Create(new SliceNode(node, from, to, postfix.Location) { Optional = optional });
                 }
                 else
                 {
                     node = Create(new MemberNode(node, from, optional, false, postfix.Location));
-                    if (optional)
-                    {
-                        node = Create(new ChainNode(node, postfix.Location));
-                    }
+                }
+
+                if (optional)
+                {
+                    node = Create(new ChainNode(node, postfix.Location));
                 }
 
                 Expect(TokenKind.Bracket, "]");

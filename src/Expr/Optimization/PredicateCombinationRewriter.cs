@@ -52,18 +52,27 @@ internal sealed class PredicateCombinationRewriter(int maximumDepth) : Optimizat
 
 internal static class SyntaxStructuralEquality
 {
+    private const int MaximumComparisonSteps = 100_000;
+    private const int MaximumConstantDepth = 64;
+
     public static bool Equals(SyntaxNode left, SyntaxNode right)
     {
         var pending = new Stack<(SyntaxNode Left, SyntaxNode Right)>();
+        int remaining = MaximumComparisonSteps;
         pending.Push((left, right));
         while (pending.TryPop(out (SyntaxNode Left, SyntaxNode Right) pair))
         {
+            if (remaining-- <= 0)
+            {
+                return false;
+            }
+
             if (ReferenceEquals(pair.Left, pair.Right))
             {
                 continue;
             }
 
-            if (!EqualsOne(pair.Left, pair.Right, pending))
+            if (!EqualsOne(pair.Left, pair.Right, pending, ref remaining) || pending.Count > remaining)
             {
                 return false;
             }
@@ -75,7 +84,8 @@ internal static class SyntaxStructuralEquality
     private static bool EqualsOne(
         SyntaxNode left,
         SyntaxNode right,
-        Stack<(SyntaxNode Left, SyntaxNode Right)> pending)
+        Stack<(SyntaxNode Left, SyntaxNode Right)> pending,
+        ref int remaining)
     {
         switch (left, right)
         {
@@ -86,7 +96,7 @@ internal static class SyntaxStructuralEquality
             case (IntegerNode a, IntegerNode b):
                 return a.Value == b.Value;
             case (FloatNode a, FloatNode b):
-                return a.Value.Equals(b.Value);
+                return BitConverter.DoubleToInt64Bits(a.Value) == BitConverter.DoubleToInt64Bits(b.Value);
             case (BooleanNode a, BooleanNode b):
                 return a.Value == b.Value;
             case (StringNode a, StringNode b):
@@ -94,7 +104,7 @@ internal static class SyntaxStructuralEquality
             case (BytesNode a, BytesNode b):
                 return a.Value.Span.SequenceEqual(b.Value.Span);
             case (ConstantNode a, ConstantNode b):
-                return ExprValue.Equal(a.Value, b.Value);
+                return SameConstant(a.Value, b.Value, ref remaining, 0);
             case (UnaryNode a, UnaryNode b) when string.Equals(a.Operator, b.Operator, StringComparison.Ordinal):
                 pending.Push((a.Operand, b.Operand));
                 return true;
@@ -109,7 +119,7 @@ internal static class SyntaxStructuralEquality
                 pending.Push((a.Property, b.Property));
                 pending.Push((a.Target, b.Target));
                 return true;
-            case (SliceNode a, SliceNode b):
+            case (SliceNode a, SliceNode b) when a.Optional == b.Optional:
                 return AddOptional(a.From, b.From, pending) &&
                     AddOptional(a.To, b.To, pending) &&
                     Add(a.Target, b.Target, pending);
@@ -155,6 +165,98 @@ internal static class SyntaxStructuralEquality
                 return false;
         }
     }
+
+    private static bool SameConstant(object? left, object? right, ref int remaining, int depth)
+    {
+        if (remaining-- <= 0 || depth >= MaximumConstantDepth)
+        {
+            return false;
+        }
+
+        if (ReferenceEquals(left, right))
+        {
+            return true;
+        }
+
+        if (left is null || right is null || left.GetType() != right.GetType())
+        {
+            return false;
+        }
+
+        if (IsExactScalar(left))
+        {
+            return left.Equals(right);
+        }
+
+        return (left, right) switch
+        {
+            (Half a, Half b) => BitConverter.HalfToInt16Bits(a) == BitConverter.HalfToInt16Bits(b),
+            (float a, float b) => BitConverter.SingleToInt32Bits(a) == BitConverter.SingleToInt32Bits(b),
+            (double a, double b) => BitConverter.DoubleToInt64Bits(a) == BitConverter.DoubleToInt64Bits(b),
+            (ExprArray a, ExprArray b) when a.Count == b.Count && a.Count <= remaining =>
+                SameArray(a, b, ref remaining, depth + 1),
+            (Array a, Array b) when a.GetType().IsSZArray && a.Length == b.Length && a.Length <= remaining =>
+                SameClrArray(a, b, ref remaining, depth + 1),
+            (ExprMap a, ExprMap b) when a.Count == b.Count && a.Count <= remaining =>
+                SameMap(a, b, ref remaining, depth + 1),
+            _ => false,
+        };
+    }
+
+    private static bool SameArray(ExprArray left, ExprArray right, ref int remaining, int depth)
+    {
+        for (var index = 0; index < left.Count; index++)
+        {
+            if (!SameConstant(left[index], right[index], ref remaining, depth))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool SameClrArray(Array left, Array right, ref int remaining, int depth)
+    {
+        for (var index = 0; index < left.Length; index++)
+        {
+            if (!SameConstant(left.GetValue(index), right.GetValue(index), ref remaining, depth))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool SameMap(ExprMap left, ExprMap right, ref int remaining, int depth)
+    {
+        var safeEntries = new Dictionary<object, object?>();
+        foreach ((object? key, object? value) in right)
+        {
+            if (remaining-- <= 0 || key is null || !IsExactScalar(key))
+            {
+                return false;
+            }
+
+            safeEntries.Add(key, value);
+        }
+
+        foreach ((object? key, object? value) in left)
+        {
+            if (key is null || !IsExactScalar(key) ||
+                !safeEntries.TryGetValue(key, out object? other) ||
+                !SameConstant(value, other, ref remaining, depth))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsExactScalar(object value) => value is
+        bool or string or char or sbyte or byte or short or ushort or int or uint or long or ulong or nint or nuint;
 
     private static bool AddOptional(
         SyntaxNode? left,

@@ -63,15 +63,64 @@ public sealed class ExprEngineTests
         Assert.Throws<ExprCheckException>(() => ExprEngine.Check(tree, configuration));
     }
 
-    [Fact]
-    public void Disabled_predicate_builtin_is_parsed_as_an_ordinary_call()
+    [Theory]
+    [InlineData("all")]
+    [InlineData("none")]
+    [InlineData("any")]
+    [InlineData("one")]
+    [InlineData("filter")]
+    [InlineData("map")]
+    [InlineData("count")]
+    [InlineData("sum")]
+    [InlineData("find")]
+    [InlineData("findIndex")]
+    [InlineData("findLast")]
+    [InlineData("findLastIndex")]
+    [InlineData("groupBy")]
+    [InlineData("sortBy")]
+    [InlineData("reduce")]
+    public void Disabled_predicate_builtin_reports_an_unknown_name(string name)
     {
-        ExprConfiguration configuration = ExprConfiguration.Default.DisableBuiltin("all");
+        ExprConfiguration disabled = ExprConfiguration.Default.DisableBuiltin(name);
+        ExprConfiguration allDisabled = ExprConfiguration.Default.DisableAllBuiltins();
+        string source = $"{name}([1], # > 0)";
 
-        SyntaxTree tree = ExprEngine.Parse("all([true], true)", configuration);
+        Assert.Contains($"unknown name {name}", Assert.Throws<SyntaxException>(() =>
+            ExprEngine.Parse(source, disabled)).Message, StringComparison.Ordinal);
+        Assert.Contains($"unknown name {name}", Assert.Throws<SyntaxException>(() =>
+            ExprEngine.Parse(source, allDisabled)).Message, StringComparison.Ordinal);
+        Assert.IsType<BuiltinNode>(ExprEngine.Parse(source, allDisabled.EnableBuiltin(name)).Root);
+    }
 
-        Assert.IsType<CallNode>(tree.Root);
-        Assert.Throws<ExprCheckException>(() => ExprEngine.Check(tree, configuration));
+    [Theory]
+    [InlineData("$env")]
+    [InlineData("$env.foo")]
+    [InlineData("get($env, 'foo')")]
+    [InlineData("$env()")]
+    public void Disabled_environment_variable_uses_normal_identifier_lookup(string source)
+    {
+        ExprConfiguration configuration = ExprConfiguration.Default.DisableBuiltin("$env");
+
+        var error = Assert.Throws<ExprCheckException>(() => ExprEngine.Compile(source, configuration));
+        Assert.Contains("unknown name $env", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Disabled_environment_variable_can_resolve_to_an_environment_member()
+    {
+        var environment = new System.Collections.Generic.Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["$env"] = 42L,
+        };
+        ExprConfiguration configuration = ExprConfiguration.Default
+            .WithEnvironment(ExprEnvironmentSchema.FromDictionary(environment))
+            .DisableBuiltin("$env");
+
+        Assert.Equal(42L, ExprEngine.Evaluate(
+            "$env",
+            environment,
+            configuration,
+            cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]

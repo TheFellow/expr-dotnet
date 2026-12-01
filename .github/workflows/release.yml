@@ -22,7 +22,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: expr-lang/expr
-          ref: 4b31df3a2e0eefec04c017a82a00e0f08541d3e4
+          ref: c4b0946adf1fa530dddc5c0946f7cf74bfd680bb
           path: inspiration/expr
       - name: Setup .NET
         uses: actions/setup-dotnet@v6

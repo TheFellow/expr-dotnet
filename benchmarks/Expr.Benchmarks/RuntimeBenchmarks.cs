@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Linq;
 using BenchmarkDotNet.Attributes;
+using Expr.Builtins;
 using Expr.Runtime;
 
 namespace Expr.Benchmarks;
@@ -31,6 +33,10 @@ public class RuntimeBenchmarks
     ];
 
     private readonly IReadOnlyList<int> values = Enumerable.Range(0, 100).ToArray();
+    private readonly ExprFunction unique = ExprBuiltinLibrary.Standard.Get("uniq");
+    private readonly object?[] uniqueStrings =
+        [Enumerable.Range(0, 1_000).Select(static value => value.ToString(CultureInfo.InvariantCulture)).ToArray()];
+    private readonly object?[] uniqueIntegers = [Enumerable.Range(0, 1_000).ToArray()];
 
     /// <summary>Measures iterative nested equality across compatible host numeric widths.</summary>
     /// <returns>Whether the values are equal.</returns>
@@ -45,4 +51,14 @@ public class RuntimeBenchmarks
         _ = ExprCollections.TryAsArray(values, out IExprArray? array);
         return array![99];
     }
+
+    /// <summary>Measures stable deduplication of an array of distinct strings.</summary>
+    /// <returns>The deduplicated array.</returns>
+    [Benchmark]
+    public object? UniqueStrings() => unique.Invoke(uniqueStrings).Value;
+
+    /// <summary>Measures stable deduplication of an array of distinct integers.</summary>
+    /// <returns>The deduplicated array.</returns>
+    [Benchmark]
+    public object? UniqueIntegers() => unique.Invoke(uniqueIntegers).Value;
 }

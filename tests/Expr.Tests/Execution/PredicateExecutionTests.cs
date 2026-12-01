@@ -4,6 +4,7 @@ using System.Linq;
 using Expr.Configuration;
 using Expr.Execution;
 using Expr.Runtime;
+using Expr.Types;
 using Xunit;
 
 namespace Expr.Tests.Execution;
@@ -60,6 +61,57 @@ public sealed class PredicateExecutionTests
         AssertArray(
             [2L, 3L],
             Evaluate("filter([1, 2, 3], any([#], # > 1))"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Aggregate_arguments_use_the_enclosing_predicate_scope(bool optimize)
+    {
+        ExprConfiguration configuration = ExprConfiguration.Default.WithOptimization(optimize);
+        object? EvaluateInScope(string source) => ExprEngine.Evaluate(
+            source,
+            configuration: configuration,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        AssertArray([30L, 71L, 2L], EvaluateInScope(
+            "map([[10, 20], [30, 40], []], reduce(#, #acc + #, #index))"));
+        Assert.Equal(106L, EvaluateInScope("reduce([10, 20], reduce([1, 2], #acc + #, #acc), 100)"));
+        var sorted = Assert.IsAssignableFrom<IExprArray>(EvaluateInScope(
+            "map([[2, 1], [3, 4], []], sortBy(#, #, #index == 0 ? 'asc' : 'desc'))"));
+        AssertArray([1L, 2L], sorted[0]);
+        AssertArray([4L, 3L], sorted[1]);
+        AssertArray([], sorted[2]);
+    }
+
+    [Fact]
+    public void Aggregate_evaluates_collection_argument_and_predicate_in_order()
+    {
+        var calls = new List<string>();
+        var collection = new ExprFunction("collection",
+            [new ExprFunctionOverload([ExprTypes.Any, ExprTypes.Integer], ExprTypes.Any)],
+            arguments =>
+            {
+                calls.Add($"collection:{arguments[1]}");
+                return arguments[0];
+            });
+        ExprFunction RecordIndex(string name) => new(name,
+            [new ExprFunctionOverload([ExprTypes.Integer], ExprTypes.Integer)],
+            arguments =>
+            {
+                calls.Add($"{name}:{arguments[0]}");
+                return arguments[0];
+            });
+        var configuration = ExprConfiguration.Default
+            .WithFunction(collection)
+            .WithFunction(RecordIndex("argument"))
+            .WithFunction(RecordIndex("step"));
+
+        AssertArray([31L, 1L], ExprEngine.Evaluate(
+            "map([[10, 20], []], reduce(collection(#, #index), #acc + # + step(#index), argument(#index)))",
+            configuration: configuration,
+            cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(["collection:0", "argument:0", "step:0", "step:1", "collection:1", "argument:1"], calls);
     }
 
     [Fact]

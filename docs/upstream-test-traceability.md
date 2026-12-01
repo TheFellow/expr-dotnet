@@ -6,8 +6,8 @@ enumerates every top-level `Test*`, `Benchmark*`, `Example*`, and `Fuzz*`
 function in every pinned upstream `*_test.go` file. Receiver methods are not Go
 test entry points and are intentionally excluded.
 
-The inventory is generated from all 93 `*_test.go` files at upstream revision
-`4b31df3a2e0eefec04c017a82a00e0f08541d3e4`. Each symbol has exactly one
+The inventory is generated from all 101 `*_test.go` files at upstream revision
+`c4b0946adf1fa530dddc5c0946f7cf74bfd680bb`. Each symbol has exactly one
 disposition, source line, granularity, evidence list, and explanatory note.
 The validator proves that the upstream symbol set has not changed, all corpus
 IDs point back to that exact symbol, and every linked .NET test, benchmark,
@@ -17,15 +17,15 @@ fuzz harness, and documentation anchor still exists.
 
 | Disposition | Tests | Benchmarks | Examples | Fuzzers | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Differential corpus | 25 | 0 | 3 | 0 | 28 |
-| Direct .NET test | 256 | 0 | 22 | 1 | 279 |
+| Differential corpus | 32 | 0 | 3 | 0 | 35 |
+| Direct .NET test | 295 | 0 | 22 | 1 | 318 |
 | BenchmarkDotNet workload | 0 | 55 | 0 | 0 | 55 |
-| Reviewed platform mapping | 46 | 0 | 0 | 0 | 46 |
-| Embedded Go support package | 258 | 4 | 17 | 0 | 279 |
+| Reviewed platform mapping | 54 | 0 | 0 | 0 | 54 |
+| Embedded Go support package | 64 | 2 | 8 | 0 | 74 |
 | **Explicit gap** | **0** | **0** | **0** | **0** | **0** |
-| **Total** | **585** | **59** | **42** | **1** | **687** |
+| **Total** | **445** | **57** | **33** | **1** | **536** |
 
-All 408 Expr-product symbols remaining after embedded Go support packages are
+All 462 Expr-product symbols remaining after embedded Go support packages are
 excluded have executable evidence or a reviewed, tested platform mapping. The
 vendored integration fixtures execute all 43,689 generated expressions and all
 673 CrowdSec expressions against the public .NET pipeline.
@@ -65,7 +65,7 @@ pointer-to-interface combinations, embedded pointer/interface promotion, and nil
 references do not expose Go pointer depth. Expr for .NET instead tests nullable
 references, explicitly registered environment members, generic collection
 adapters, and value providers. These 30 named tests are recorded as a reviewed
-file-family platform mapping, not as byte-for-byte differential cases. Six
+file-family platform mapping, not as byte-for-byte differential cases. Nine
 historical issue fixtures exercise the same Go-only promotion behavior and are
 mapped individually. `builtin/builtin_test.go::TestBuiltin_with_deref` uses the
 same mapping at the built-in boundary and is tracked separately.

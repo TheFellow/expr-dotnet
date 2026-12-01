@@ -29,7 +29,7 @@ import (
 const (
 	caseSchema       = "expr.conformance.case/v1"
 	resultSchema     = "expr.conformance.result/v1"
-	upstreamRevision = "4b31df3a2e0eefec04c017a82a00e0f08541d3e4"
+	upstreamRevision = "c4b0946adf1fa530dddc5c0946f7cf74bfd680bb"
 	maximumLineBytes = 4 * 1024 * 1024
 )
 

@@ -1,6 +1,6 @@
 using System;
-using System.Collections.ObjectModel;
 using System.Linq;
+using Expr.Runtime;
 using Expr.Syntax;
 
 namespace Expr.Optimization;
@@ -115,7 +115,7 @@ internal sealed class ConstantFoldRewriter(int maximumDepth) : OptimizationRewri
             BooleanNode boolean => boolean.Value,
             _ => throw new InvalidOperationException("The scalar literal set is exhaustive."),
         })];
-        return Replace(node, new ConstantNode(new ReadOnlyCollection<object?>(values), node.Location));
+        return Replace(node, new ConstantNode(new ExprArray(values), node.Location));
     }
 
     private SyntaxNode FoldFilter(BuiltinNode node)

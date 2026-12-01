@@ -68,6 +68,24 @@ public sealed class EvaluationSecurityTests
         Assert.Contains("memory budget exceeded", exception.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Large_host_strings_charge_full_allocations_when_concatenated()
+    {
+        var schema = new ExprEnvironmentSchemaBuilder<StringEnvironment>()
+            .Member("left", static environment => environment.Left, ExprTypes.String)
+            .Build();
+        CompiledExpression expression = ExprEngine.Compile(
+            "left + 'b'",
+            ExprConfiguration.Default.WithEnvironment(schema));
+
+        var error = Assert.Throws<ExprExecutionException>(() => expression.Run(
+            new StringEnvironment(new string('a', 32), string.Empty),
+            new ExprEvaluationOptions { MemoryBudget = 16 },
+            TestContext.Current.CancellationToken));
+
+        Assert.Contains("memory budget exceeded", error.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("replace(left, 'a', 'aa')")]
     [InlineData("upper(left)")]
@@ -102,6 +120,21 @@ public sealed class EvaluationSecurityTests
     }
 
     [Fact]
+    public void Nested_overloaded_builtins_are_checked_without_revisiting_arguments_per_overload()
+    {
+        const int depth = 48;
+        const string prefix = "replace(";
+        const string suffix = ", 'a', 'b', 1)";
+        string source = string.Concat(System.Linq.Enumerable.Repeat(prefix, depth))
+            + "'a'"
+            + string.Concat(System.Linq.Enumerable.Repeat(suffix, depth));
+
+        Assert.Equal("b", ExprEngine.Evaluate(
+            source,
+            cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public void Hostile_collection_is_rejected_by_length_before_indexing_or_enumerating()
     {
         var hostile = new HostileArray(17);
@@ -118,6 +151,29 @@ public sealed class EvaluationSecurityTests
                 TestContext.Current.CancellationToken));
 
         Assert.Contains("collection limit", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(0, hostile.IndexAttempts);
+        Assert.Equal(0, hostile.EnumerationAttempts);
+    }
+
+    [Theory]
+    [InlineData(15)]
+    [InlineData(16)]
+    public void Reverse_checks_the_evaluation_budget_before_reading_array_items(int budget)
+    {
+        var hostile = new HostileArray(16);
+        var schema = new ExprEnvironmentSchemaBuilder<ArrayEnvironment>()
+            .Member("items", static environment => environment.Items, ExprTypes.ArrayOf(ExprTypes.Any))
+            .Build();
+        CompiledExpression expression = ExprEngine.Compile(
+            "reverse(items)",
+            ExprConfiguration.Default.WithEnvironment(schema));
+
+        var error = Assert.Throws<ExprExecutionException>(() => expression.Run(
+            new ArrayEnvironment(hostile),
+            new ExprEvaluationOptions { MemoryBudget = (ulong)budget },
+            TestContext.Current.CancellationToken));
+
+        Assert.Contains("memory budget exceeded", error.Message, StringComparison.Ordinal);
         Assert.Equal(0, hostile.IndexAttempts);
         Assert.Equal(0, hostile.EnumerationAttempts);
     }

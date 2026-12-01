@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Expr.Checking;
 using Expr.Configuration;
 using Expr.Runtime;
@@ -10,6 +11,78 @@ namespace Expr.Tests.Parity;
 /// <summary>Covers nominal and promoted host-type regressions from the pinned Go suite.</summary>
 public sealed class UpstreamHostTypeParityTests
 {
+    [Fact]
+    public void Typed_object_membership_uses_expr_names_without_reading_getters()
+    {
+        var environment = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["item"] = new MembershipFixture(),
+            ["name"] = "tagged",
+        };
+        var configuration = ExprConfiguration.Default.WithEnvironment(ExprEnvironmentSchema.FromDictionary(environment));
+
+        Assert.Equal(true, ExprEngine.Evaluate(
+            "name in item && 'TaggedField' not in item && 'Hidden' not in item",
+            environment,
+            configuration,
+            cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Float32_comparisons_round_only_floating_point_literals(bool optimize)
+    {
+        var environment = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["single"] = 12.34F,
+            ["negative"] = -12.34F,
+            ["wide"] = 12.34D,
+            ["values"] = new[] { 12.34F, -12.34F },
+        };
+        var configuration = ExprConfiguration.Default
+            .WithEnvironment(ExprEnvironmentSchema.FromDictionary(environment))
+            .WithOptimization(optimize);
+
+        Assert.Equal(true, ExprEngine.Evaluate(
+            "single == 12.34 && +12.34 <= single && negative == -12.34 && single in [1.0, 12.34] " +
+            "&& -12.34 in values && single != wide",
+            environment,
+            configuration,
+            cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    private sealed class MembershipFixture
+    {
+        [ExprMember("tagged")]
+        public int TaggedField => throw new InvalidOperationException("Membership cannot invoke the getter.");
+
+        [ExprMember(Ignore = true)]
+        public int Hidden => 1;
+    }
+
+    [Theory]
+    [InlineData("filter(items, true)[0].Value", 1)]
+    [InlineData("filter(items, true)[-1].Value", 2)]
+    [InlineData("find(items, true).Value", 1)]
+    [InlineData("findLast(items, true).Value", 2)]
+    public void Filter_and_find_keep_typed_member_bindings(string source, int expected)
+    {
+        var environment = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["items"] = new[] { new FilteredFixture(1), new FilteredFixture(2) },
+        };
+        var configuration = ExprConfiguration.Default.WithEnvironment(ExprEnvironmentSchema.FromDictionary(environment));
+
+        Assert.Equal(expected, ExprEngine.Evaluate(
+            source,
+            environment,
+            configuration,
+            cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    private sealed record FilteredFixture(int Value);
+
     [Fact]
     public void Issue105_explicit_schema_promotes_unambiguous_nested_members()
     {

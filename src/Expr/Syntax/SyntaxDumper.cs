@@ -127,6 +127,11 @@ public static class SyntaxDumper
                     AppendChild(depth + 1, "Target", slice.Target);
                     AppendOptionalChild(depth + 1, "From", slice.From);
                     AppendOptionalChild(depth + 1, "To", slice.To);
+                    if (slice.Optional)
+                    {
+                        AppendScalar(depth + 1, "Optional", "true", quote: false);
+                    }
+
                     break;
                 case CallNode call:
                     AppendChild(depth + 1, "Callee", call.Callee);

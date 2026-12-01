@@ -180,7 +180,7 @@ internal static class ExprBuiltinCollections
         long requested = ExprBuiltinValues.RequireInteger(arguments[1], "take");
         if (requested < 0)
         {
-            throw new ExprRuntimeException($"cannot take {requested} elements");
+            throw new ExprRuntimeException($"cannot take negative number of elements (got {requested})");
         }
 
         int count = (int)Math.Min(requested, array.Count);
@@ -236,10 +236,15 @@ internal static class ExprBuiltinCollections
                 throw new ExprRuntimeException($"invalid pair length {pair.Count}");
             }
 
-            EnsureMapKey(pair[0]);
+            object? key = pair[0];
+            if (!ExprExecutionOperations.IsValidMapKey(key))
+            {
+                throw new ExprRuntimeException(
+                    $"cannot use {ExprBuiltinValues.TypeNameOf(key)} as a key for fromPairs: type is not comparable");
+            }
 
-            int existing = values.FindIndex(entry => ExprValue.Equal(entry.Key, pair[0]));
-            var entry = new KeyValuePair<object?, object?>(pair[0], pair[1]);
+            int existing = values.FindIndex(entry => ExprValue.Equal(entry.Key, key));
+            var entry = new KeyValuePair<object?, object?>(key, pair[1]);
             if (existing >= 0)
             {
                 values[existing] = entry;
@@ -252,6 +257,9 @@ internal static class ExprBuiltinCollections
 
         return Result(new ExprMap(values), values.Count);
     }
+
+    public static ulong EstimateReverse(ReadOnlySpan<object?> arguments) =>
+        checked((ulong)RequireArray(arguments[0], "reverse").Count);
 
     public static ExprInvocationResult Reverse(ReadOnlySpan<object?> arguments, ExprBuiltinOptions options)
     {
@@ -266,17 +274,72 @@ internal static class ExprBuiltinCollections
         return Result(new ExprArray(values), values.Length);
     }
 
+    public static ExprInvocationResult Merge(ReadOnlySpan<object?> arguments, ExprBuiltinOptions options)
+    {
+        if (arguments.Length < 2)
+        {
+            throw new ExprRuntimeException(
+                $"invalid number of arguments (expected at least 2, got {arguments.Length})");
+        }
+
+        var values = new Dictionary<object, object?>();
+        var nanEntries = new List<KeyValuePair<object?, object?>>();
+        var nilKey = new object();
+        foreach (object? argument in arguments)
+        {
+            IExprMap map = RequireMap(argument, "merge");
+            foreach (KeyValuePair<object?, object?> entry in map)
+            {
+                if (ExprMap.IsNaNKey(entry.Key))
+                {
+                    EnsureAllocation((long)values.Count + nanEntries.Count + 1, options);
+                    nanEntries.Add(entry);
+                    continue;
+                }
+
+                object key = entry.Key ?? nilKey;
+                if (!values.ContainsKey(key))
+                {
+                    EnsureAllocation((long)values.Count + nanEntries.Count + 1, options);
+                }
+
+                values[key] = entry.Value;
+            }
+        }
+
+        var result = new ExprMap(values
+            .Select(pair => new KeyValuePair<object?, object?>(
+                ReferenceEquals(pair.Key, nilKey) ? null : pair.Key,
+                pair.Value))
+            .Concat(nanEntries));
+        return Result(result, result.Count);
+    }
+
     public static ExprInvocationResult Unique(ReadOnlySpan<object?> arguments, ExprBuiltinOptions options)
     {
+        const int IndexThreshold = 16;
         IExprArray array = RequireArray(arguments[0], "uniq");
-        var values = new List<object?>(array.Count);
+        var values = new List<object?>(Math.Min(array.Count, IndexThreshold));
+        UniqueIndex? index = null;
         foreach (object? value in array)
         {
-            if (!values.Exists(existing => ExprValue.Equal(existing, value)))
+            if (index is null && values.Count >= IndexThreshold && IsIndexable(ExprValue.Classify(value)))
             {
-                EnsureAllocation(values.Count + 1, options);
-                values.Add(value);
+                index = new UniqueIndex();
+                foreach (object? existing in values)
+                {
+                    index.Add(existing);
+                }
             }
+
+            if (index?.Contains(value) ?? values.Exists(existing => ExprValue.Equal(existing, value)))
+            {
+                continue;
+            }
+
+            EnsureAllocation(values.Count + 1, options);
+            values.Add(value);
+            index?.Add(value);
         }
 
         return Result(new ExprArray(values), values.Count);
@@ -501,4 +564,57 @@ internal static class ExprBuiltinCollections
 
     private static ExprRuntimeException InvalidAggregate(string name, object? value) =>
         new($"invalid argument for {name} (type {ExprBuiltinValues.TypeNameOf(value)})");
+
+    private static bool IsIndexable(ExprValueKind kind) => kind is
+        ExprValueKind.String or ExprValueKind.SignedInteger or ExprValueKind.UnsignedInteger or ExprValueKind.Float;
+
+    private sealed class UniqueIndex
+    {
+        private readonly HashSet<string> strings = new(StringComparer.Ordinal);
+        private readonly HashSet<long> integers = [];
+        private readonly HashSet<double> convertedIntegers = [];
+        private readonly HashSet<double> floats = [];
+        private readonly List<object?> otherValues = [];
+
+        public bool Contains(object? value)
+        {
+            bool indexed = ExprValue.Classify(value) switch
+            {
+                ExprValueKind.String => strings.Contains((string)value!),
+                ExprValueKind.SignedInteger or ExprValueKind.UnsignedInteger =>
+                    integers.Contains(ExprValue.ToInt64(value)) || floats.Contains(ExprValue.ToDouble(value)),
+                ExprValueKind.Float => ContainsFloat(ExprValue.ToDouble(value)),
+                _ => false,
+            };
+            return indexed || otherValues.Exists(existing => ExprValue.Equal(existing, value));
+        }
+
+        public void Add(object? value)
+        {
+            switch (ExprValue.Classify(value))
+            {
+                case ExprValueKind.String:
+                    _ = strings.Add((string)value!);
+                    break;
+                case ExprValueKind.SignedInteger or ExprValueKind.UnsignedInteger:
+                    _ = integers.Add(ExprValue.ToInt64(value));
+                    _ = convertedIntegers.Add(ExprValue.ToDouble(value));
+                    break;
+                case ExprValueKind.Float:
+                    double number = ExprValue.ToDouble(value);
+                    if (!double.IsNaN(number))
+                    {
+                        _ = floats.Add(number);
+                    }
+
+                    break;
+                default:
+                    otherValues.Add(value);
+                    break;
+            }
+        }
+
+        private bool ContainsFloat(double number) =>
+            !double.IsNaN(number) && (floats.Contains(number) || convertedIntegers.Contains(number));
+    }
 }

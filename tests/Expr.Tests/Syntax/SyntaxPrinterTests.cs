@@ -104,6 +104,21 @@ public sealed class SyntaxPrinterTests
         "let value = 1; value + 2; value",
         "if ready { [1, 2] } else { {result: nil} }",
         "{(prefix + suffix): fn()}",
+        "(a ? b : c)[1:]",
+        "(a < b) < c",
+        "a < b < c",
+        "(a?.b)[\"c\"]",
+        "(a?.[\"b\"])?.[\"c\"]",
+        "2.0 * a",
+        "map(a, 1..(.b))",
+        "(a * not b) * c",
+        "-(not a) * b",
+        "(a ** -b) * c",
+        "(let x = a; x); b",
+        "if (a; b) { c; d } else { e; f }",
+        "map(a, {{b: #}})",
+        "map(a, {{b: #}.b})",
+        "{\"not\": a, \"b c\": d}",
     ];
 
     [Theory]
@@ -313,8 +328,6 @@ public sealed class SyntaxPrinterTests
 
         Assert.Throws<NotSupportedException>(() => SyntaxPrinter.Print(new StringNode("\ud800", default)));
         Assert.Throws<NotSupportedException>(() => SyntaxPrinter.Print(new ConstantNode(ulong.MaxValue, default)));
-        Assert.Throws<NotSupportedException>(() => SyntaxPrinter.Print(new ConstantNode(float.NaN, default)));
-        Assert.Throws<NotSupportedException>(() => SyntaxPrinter.Print(new ConstantNode(double.PositiveInfinity, default)));
         Assert.Throws<NotSupportedException>(() => SyntaxPrinter.Print(new ConstantNode(new object(), default)));
         Assert.Throws<NotSupportedException>(() => SyntaxPrinter.Print(
             new ConstantNode(new Dictionary<object, object?> { [1] = "x" }, default)));
@@ -326,6 +339,45 @@ public sealed class SyntaxPrinterTests
         Assert.Throws<InvalidOperationException>(() => SyntaxPrinter.Print(
             new ConstantNode(new object?[] { 1L, 2L }, default),
             new SyntaxPrinterOptions { MaximumNodeCount = 2 }));
+    }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void Non_finite_constants_round_trip_as_arithmetic(double value)
+    {
+        var constant = new ConstantNode(value, default);
+        var sequence = new ConstantNode(new[] { (float)value }, default);
+
+        Assert.Equal(value, Assert.IsType<double>(ExprEngine.Evaluate(
+            SyntaxPrinter.Print(constant),
+            cancellationToken: TestContext.Current.CancellationToken)));
+        Assert.Equal(value, Assert.IsType<double>(ExprEngine.Evaluate(
+            SyntaxPrinter.Print(sequence) + "[0]",
+            cancellationToken: TestContext.Current.CancellationToken)));
+    }
+
+    [Theory]
+    [InlineData("(nil)?.[0:1]")]
+    [InlineData("(nil)?.[:1]")]
+    [InlineData("(nil)?.[1:]")]
+    [InlineData("(nil)?.[:]")]
+    public void Optional_slices_round_trip_and_skip_bounds(string source)
+    {
+        var chain = Assert.IsType<ChainNode>(ExprEngine.Parse(source).Root);
+        Assert.True(Assert.IsType<SliceNode>(chain.Expression).Optional);
+        Assert.Equal(source, SyntaxPrinter.Print(chain));
+        Assert.Null(ExprEngine.Evaluate(source, cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData("(1)?.[0:1]", "cannot slice")]
+    [InlineData("(nil)?.[true:false]", "non-integer slice index")]
+    public void Optional_slices_still_check_the_target_and_bounds(string source, string diagnostic)
+    {
+        var error = Assert.Throws<Expr.Checking.ExprCheckException>(() => ExprEngine.Compile(source));
+        Assert.Contains(diagnostic, error.Message, StringComparison.Ordinal);
     }
 
     private static void AssertEquivalent(SyntaxNode expected, SyntaxNode actual)
@@ -376,6 +428,7 @@ public sealed class SyntaxPrinterTests
                 break;
             case SliceNode left:
                 var rightSlice = Assert.IsType<SliceNode>(actual);
+                Assert.Equal(left.Optional, rightSlice.Optional);
                 AssertEquivalent(left.Target, rightSlice.Target);
                 AssertOptionalEquivalent(left.From, rightSlice.From);
                 AssertOptionalEquivalent(left.To, rightSlice.To);

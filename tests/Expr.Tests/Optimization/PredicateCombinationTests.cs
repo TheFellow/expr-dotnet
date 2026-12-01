@@ -55,4 +55,19 @@ public sealed class PredicateCombinationTests : OptimizerTestBase
 
         Assert.IsType<BuiltinNode>(result);
     }
+
+    [Theory]
+    [InlineData("any([2], # == 1) or any([2.0], type(#) == 'float')", true)]
+    [InlineData("any([0.0], # > 0) or any([-0.0], 1 / # < 0)", true)]
+    public void Collections_with_distinct_constant_representations_stay_separate(string source, bool expected)
+    {
+        Assert.IsType<BinaryNode>(Optimize(source).SyntaxTree.Root);
+        Assert.Equal(expected, ExprEngine.Evaluate(source, cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void Equal_constant_collections_can_still_be_combined()
+    {
+        Assert.IsType<BuiltinNode>(Optimize("any([1, 2], # > 0) or any([1, 2], # < 0)").SyntaxTree.Root);
+    }
 }

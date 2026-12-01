@@ -28,6 +28,9 @@ public static class ExprTypes
     /// <summary>Gets the canonical floating-point type.</summary>
     public static PrimitiveTypeDescriptor Float { get; } = new(ExprTypeKind.Float, "float64", typeof(double));
 
+    /// <summary>Gets the single-precision host floating-point type.</summary>
+    public static PrimitiveTypeDescriptor Float32 { get; } = new(ExprTypeKind.Float, "float32", typeof(float));
+
     /// <summary>Gets the string type.</summary>
     public static PrimitiveTypeDescriptor String { get; } = new(ExprTypeKind.String, "string", typeof(string));
 
@@ -98,7 +101,12 @@ public static class ExprTypes
             return Integer;
         }
 
-        if (underlying == typeof(float) || underlying == typeof(double) || underlying == typeof(Half))
+        if (underlying == typeof(float))
+        {
+            return Float32;
+        }
+
+        if (underlying == typeof(double) || underlying == typeof(Half))
         {
             return Float;
         }
@@ -160,7 +168,8 @@ public static class ExprTypes
         bool => Boolean,
         string => String,
         sbyte or byte or short or ushort or int or uint or long or ulong or nint or nuint => Integer,
-        Half or float or double => Float,
+        float => Float32,
+        Half or double => Float,
         DateTime or DateTimeOffset => Time,
         TimeSpan => Duration,
         byte[] or ReadOnlyMemory<byte> => ArrayOf(Integer),

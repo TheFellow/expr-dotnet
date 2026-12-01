@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using Expr.Builtins;
 using Expr.Runtime;
 using Xunit;
@@ -174,7 +176,66 @@ public sealed class BuiltinCollectionTests
     {
         object?[] pairs = [new object?[] { new[] { 1, 2 }, "value" }];
 
-        Assert.Throws<ExprRuntimeException>(() => Invoke("fromPairs", (object?)pairs));
+        var error = Assert.Throws<ExprRuntimeException>(() => Invoke("fromPairs", (object?)pairs));
+        Assert.Equal("cannot use Int32[] as a key for fromPairs: type is not comparable", error.Message);
+    }
+
+    [Fact]
+    public void Take_rejects_negative_counts()
+    {
+        var error = Assert.Throws<ExprRuntimeException>(() => Invoke("take", new[] { 1, 2, 3 }, -1L));
+        Assert.Equal("cannot take negative number of elements (got -1)", error.Message);
+    }
+
+    [Fact]
+    public void Merge_preserves_key_types_and_uses_the_last_map_value()
+    {
+        var first = new Dictionary<int, string> { [1] = "original" };
+        var second = new Dictionary<object, object> { [1] = "replacement", ["1"] = 42L };
+        var result = Assert.IsAssignableFrom<IExprMap>(Invoke("merge", first, second));
+
+        Assert.Equal(2, result.Count);
+        Assert.True(result.TryGetValue(1, out object? integerKey));
+        Assert.Equal("replacement", integerKey);
+        Assert.True(result.TryGetValue("1", out object? stringKey));
+        Assert.Equal(42L, stringKey);
+        Assert.Equal("original", first[1]);
+        Assert.Equal(2L, ExprEngine.Evaluate("merge({a: 1}, {a: 2}).a",
+            cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void Merge_preserves_non_reflexive_keys_without_looking_them_up()
+    {
+        var first = new Dictionary<double, string> { [double.NaN] = "first" };
+        var second = new Dictionary<double, string> { [double.NaN] = "second" };
+        var result = Assert.IsAssignableFrom<IExprMap>(Invoke("merge", first, second));
+
+        Assert.Equal(2, result.Count);
+        Assert.False(result.TryGetValue(double.NaN, out _));
+        Assert.Collection(result,
+            entry => Assert.Equal("first", entry.Value),
+            entry => Assert.Equal("second", entry.Value));
+    }
+
+    [Fact]
+    public void Unique_indexes_ordinal_strings_and_keeps_first_occurrence_order()
+    {
+        string[] distinct = [.. Enumerable.Range(0, 32).Select(static i => i.ToString(CultureInfo.InvariantCulture)), "A", "a"];
+        string[] values = [.. distinct, .. distinct.Reverse()];
+
+        Assert.Equal(distinct, Values(Invoke("uniq", (object?)values)));
+    }
+
+    [Fact]
+    public void Unique_preserves_mixed_numeric_equality_and_nan_after_indexing()
+    {
+        const long rounded = 9_007_199_254_740_992;
+        object?[] prefix = [.. Enumerable.Range(1, 32).Cast<object>()];
+        object?[] values = [.. prefix, rounded, rounded + 1, (double)rounded, 1D, double.NaN, double.NaN, -0D, 0L];
+        object?[] expected = [.. prefix, rounded, rounded + 1, double.NaN, double.NaN, -0D];
+
+        Assert.Equal(expected, Values(Invoke("uniq", (object?)values)));
     }
 
     private object? Invoke(string name, params object?[] arguments) => library.Get(name).Invoke(arguments).Value;

@@ -114,8 +114,10 @@ public sealed class ParserTests
     [Fact]
     public void Parses_members_methods_slices_and_optional_chains()
     {
-        var root = Assert.IsType<SliceNode>(parser.Parse("foo.bar()?.items?.[1:4]").Root);
+        var chain = Assert.IsType<ChainNode>(parser.Parse("foo.bar()?.items?.[1:4]").Root);
+        var root = Assert.IsType<SliceNode>(chain.Expression);
 
+        Assert.True(root.Optional);
         Assert.Equal(1, Assert.IsType<IntegerNode>(root.From).Value);
         Assert.Equal(4, Assert.IsType<IntegerNode>(root.To).Value);
         var inner = Assert.IsType<ChainNode>(root.Target);

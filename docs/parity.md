@@ -13,17 +13,15 @@ public API spelling: the .NET API should remain idiomatic C#.
 
 The pinned revision contains:
 
-- 585 top-level Go tests, 42 executable examples, and approximately 15,500
-  lines of non-vendored tests
-- 59 benchmarks and one fuzz harness
+- 445 top-level Go tests, 33 executable examples, 57 benchmarks, and one fuzz
+  harness, including vendored test support
 - 23 public AST node kinds
-- 71 standard built-ins
-- 84 virtual-machine opcodes, including the invalid and terminal sentinels
+- 73 standard built-ins
 
 These counts are an inventory aid, not a substitute for behavioral coverage.
 The semport ledger is the source of truth for commits examined after the pin.
 The symbol-level [upstream traceability inventory](upstream-test-traceability.md)
-records evidence for all 687 upstream entry points with zero explicit gaps.
+records evidence for all 536 upstream entry points with zero explicit gaps.
 
 ## Required surfaces
 
@@ -63,12 +61,12 @@ Predicate built-ins:
 
 Value built-ins:
 
-`len`, `type`, `abs`, `ceil`, `floor`, `round`, `int`, `float`, `string`,
+`len`, `type`, `abs`, `log2`, `ceil`, `floor`, `round`, `int`, `float`, `string`,
 `trim`, `trimPrefix`, `trimSuffix`, `upper`, `lower`, `split`, `splitAfter`,
 `replace`, `repeat`, `join`, `indexOf`, `lastIndexOf`, `hasPrefix`,
 `hasSuffix`, `max`, `min`, `mean`, `median`, `toJSON`, `fromJSON`,
 `toBase64`, `fromBase64`, `now`, `duration`, `date`, `timezone`, `first`,
-`last`, `get`, `take`, `keys`, `values`, `toPairs`, `fromPairs`, `reverse`,
+`last`, `get`, `take`, `keys`, `values`, `toPairs`, `fromPairs`, `merge`, `reverse`,
 `uniq`, `concat`, `flatten`, `sort`, `bitand`, `bitor`, `bitxor`, `bitnand`,
 `bitshl`, `bitshr`, `bitushr`, and `bitnot`.
 

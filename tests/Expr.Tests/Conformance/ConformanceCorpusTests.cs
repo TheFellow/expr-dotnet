@@ -10,7 +10,7 @@ namespace Expr.Tests.Conformance;
 public sealed class ConformanceCorpusTests
 {
     private const string CaseSchema = "expr.conformance.case/v1";
-    private const string UpstreamRevision = "4b31df3a2e0eefec04c017a82a00e0f08541d3e4";
+    private const string UpstreamRevision = ExprVersion.UpstreamRevision;
 
     [Fact]
     public void Checked_in_corpus_has_unique_ids_pinned_provenance_and_expected_outcomes()

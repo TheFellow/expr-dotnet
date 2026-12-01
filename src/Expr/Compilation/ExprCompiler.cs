@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -207,7 +208,8 @@ public static class ExprCompiler
                 return;
             }
 
-            if (string.Equals(node.Name, "$env", StringComparison.Ordinal))
+            if (string.Equals(node.Name, "$env", StringComparison.Ordinal) &&
+                !configuration.DisabledBuiltins.Contains("$env"))
             {
                 Emit(node, ExprOpcode.OpLoadEnv);
                 return;
@@ -299,6 +301,9 @@ public static class ExprCompiler
                 case "matches" when node.Right is StringNode pattern:
                     CompileConstantMatch(node, pattern);
                     return;
+                case "in" when Semantics(node.Right)?.Type is ObjectTypeDescriptor target:
+                    CompileObjectMembership(node, target.ClrType);
+                    return;
             }
 
             CompileValue(node.Left);
@@ -323,6 +328,18 @@ public static class ExprCompiler
                 ".." => ExprOpcode.OpRange,
                 _ => throw new UnreachableException($"The checker accepted unknown binary operator {node.Operator}."),
             });
+        }
+
+        private void CompileObjectMembership(BinaryNode node, Type targetType)
+        {
+            FrozenSet<string> names = ClrTypeModel.Get(targetType).Members.Keys.ToFrozenSet(StringComparer.Ordinal);
+            var membership = new ExprFunction(
+                "member membership",
+                [new ExprFunctionOverload([ExprTypes.Any, ExprTypes.Any], ExprTypes.Boolean)],
+                arguments => arguments[1] is not null && arguments[0] is string name && names.Contains(name));
+            CompileValue(node.Left);
+            CompileValue(node.Right);
+            EmitFunctionCall(node, membership, 2);
         }
 
         private void CompileEquality(BinaryNode node)
@@ -395,14 +412,16 @@ public static class ExprCompiler
         {
             ExprNodeSemantics? semantics = Semantics(node);
             ExprMemberBinding? binding = semantics?.Member;
-            if (node.Target is IdentifierNode { Name: "$env" } && binding is not null)
+            if (node.Target is IdentifierNode { Name: "$env" } &&
+                !configuration.DisabledBuiltins.Contains("$env") &&
+                binding is not null)
             {
                 Emit(node, ExprOpcode.OpLoadField, AddConstant(MemberOperand(binding)));
                 return;
             }
 
             CompileValue(node.Target);
-            EmitOptionalJump(node);
+            EmitOptionalJump(node, node.Optional);
 
             if (binding is ExprMemberBinding.ClrMethod)
             {
@@ -420,9 +439,9 @@ public static class ExprCompiler
             Emit(node, ExprOpcode.OpFetch);
         }
 
-        private void EmitOptionalJump(MemberNode node)
+        private void EmitOptionalJump(SyntaxNode node, bool optional)
         {
-            if (!node.Optional || optionalChains.Count is 0)
+            if (!optional || optionalChains.Count is 0)
             {
                 return;
             }
@@ -434,6 +453,7 @@ public static class ExprCompiler
         private void CompileSlice(SliceNode node)
         {
             CompileValue(node.Target);
+            EmitOptionalJump(node, node.Optional);
             if (node.To is null)
             {
                 Emit(node, ExprOpcode.OpLen);
@@ -560,14 +580,24 @@ public static class ExprCompiler
                     return;
             }
 
+            ExprFunction function = ResolveBuiltin(node);
+            bool uncheckedFast = IsUncheckedFastBuiltin(node, function);
+            if (Semantics(node) is null &&
+                !function.EnforceRuntimeArity &&
+                MissingBuiltinArguments(function, node.Arguments.Count, uncheckedFast) is string arityError)
+            {
+                EmitPush(node, new ExprErrorOperand(arityError));
+                Emit(node, ExprOpcode.OpThrow);
+                return;
+            }
+
             foreach (SyntaxNode argument in node.Arguments)
             {
                 CompileValue(argument);
             }
 
-            ExprFunction function = ResolveBuiltin(node);
             int functionIndex = AddFunction(function);
-            if (IsUncheckedFastBuiltin(node, function))
+            if (uncheckedFast)
             {
                 // Expr's Fast builtins are unary VM operations even when an
                 // unchecked subtree contains more syntactic arguments. All
@@ -806,13 +836,13 @@ public static class ExprCompiler
 
         private void CompileSortBy(BuiltinNode node)
         {
-            CompilePredicateSource(node);
             if (node.Arguments.Count is 3)
             {
-                CompileValue(node.Arguments[2]);
+                CompilePredicateSourceWithArgument(node);
             }
             else
             {
+                CompilePredicateSource(node);
                 EmitPush(node, "asc");
             }
 
@@ -829,14 +859,14 @@ public static class ExprCompiler
 
         private void CompileReduce(BuiltinNode node)
         {
-            CompilePredicateSource(node);
             if (node.Arguments.Count is 3)
             {
-                CompileValue(node.Arguments[2]);
+                CompilePredicateSourceWithArgument(node);
                 Emit(node, ExprOpcode.OpSetAcc);
             }
             else
             {
+                CompilePredicateSource(node);
                 int empty = Emit(node, ExprOpcode.OpJumpIfEnd, JumpPlaceholder);
                 Emit(node, ExprOpcode.OpPointer);
                 Emit(node, ExprOpcode.OpIncrementIndex);
@@ -860,6 +890,16 @@ public static class ExprCompiler
         private void CompilePredicateSource(BuiltinNode node)
         {
             CompileValue(node.Arguments[0]);
+            Emit(node, ExprOpcode.OpBegin);
+        }
+
+        private void CompilePredicateSourceWithArgument(BuiltinNode node)
+        {
+            CompileValue(node.Arguments[0]);
+            int collectionSlot = variableCount++;
+            Emit(node, ExprOpcode.OpStore, collectionSlot);
+            CompileValue(node.Arguments[2]);
+            Emit(node, ExprOpcode.OpLoadVar, collectionSlot);
             Emit(node, ExprOpcode.OpBegin);
         }
 
@@ -1019,8 +1059,41 @@ public static class ExprCompiler
             }
 
             return node.Name is
-                "len" or "type" or "abs" or "ceil" or "floor" or "round" or
+                "len" or "type" or "abs" or "log2" or "ceil" or "floor" or "round" or
                 "int" or "float" or "string" or "upper" or "lower";
+        }
+
+        private static string? MissingBuiltinArguments(ExprFunction function, int count, bool fast)
+        {
+            int minimum = fast || function.Name is "max" or "min" or "mean" or "median"
+                ? 1
+                : function.Overloads.Min(static item => item.Parameters.Count - (item.IsVariadic ? 1 : 0));
+            if (count >= minimum)
+            {
+                return null;
+            }
+
+            string expected;
+            if (fast)
+            {
+                expected = "1";
+            }
+            else if (function.Overloads.Any(static item => item.IsVariadic))
+            {
+                expected = $"at least {minimum}";
+            }
+            else
+            {
+                int maximum = function.Overloads.Max(static item => item.Parameters.Count);
+                expected = (maximum - minimum) switch
+                {
+                    0 => $"{minimum}",
+                    1 => $"{minimum} or {maximum}",
+                    _ => $"{minimum} to {maximum}",
+                };
+            }
+
+            return $"invalid number of arguments for {function.Name} (expected {expected}, got {count})";
         }
 
         private void EmitFunctionCall(SyntaxNode node, ExprFunction function, int argumentCount)
