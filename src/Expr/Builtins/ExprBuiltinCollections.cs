@@ -320,37 +320,26 @@ internal static class ExprBuiltinCollections
         const int IndexThreshold = 16;
         IExprArray array = RequireArray(arguments[0], "uniq");
         var values = new List<object?>(Math.Min(array.Count, IndexThreshold));
-        HashSet<string>? strings = null;
-        List<object?>? otherValues = null;
+        UniqueIndex? index = null;
         foreach (object? value in array)
         {
-            if (strings is null && values.Count >= IndexThreshold && value is string)
+            if (index is null && values.Count >= IndexThreshold && IsIndexable(ExprValue.Classify(value)))
             {
-                strings = new HashSet<string>(values.OfType<string>(), StringComparer.Ordinal);
-                otherValues = values.FindAll(static item => item is not string);
+                index = new UniqueIndex();
+                foreach (object? existing in values)
+                {
+                    index.Add(existing);
+                }
             }
 
-            if (value is string text && strings is not null)
+            if (index?.Contains(value) ?? values.Exists(existing => ExprValue.Equal(existing, value)))
             {
-                if (strings.Contains(text) || otherValues!.Exists(existing => ExprValue.Equal(existing, value)))
-                {
-                    continue;
-                }
-
-                _ = strings.Add(text);
-            }
-            else
-            {
-                if (values.Exists(existing => ExprValue.Equal(existing, value)))
-                {
-                    continue;
-                }
-
-                otherValues?.Add(value);
+                continue;
             }
 
             EnsureAllocation(values.Count + 1, options);
             values.Add(value);
+            index?.Add(value);
         }
 
         return Result(new ExprArray(values), values.Count);
@@ -575,4 +564,57 @@ internal static class ExprBuiltinCollections
 
     private static ExprRuntimeException InvalidAggregate(string name, object? value) =>
         new($"invalid argument for {name} (type {ExprBuiltinValues.TypeNameOf(value)})");
+
+    private static bool IsIndexable(ExprValueKind kind) => kind is
+        ExprValueKind.String or ExprValueKind.SignedInteger or ExprValueKind.UnsignedInteger or ExprValueKind.Float;
+
+    private sealed class UniqueIndex
+    {
+        private readonly HashSet<string> strings = new(StringComparer.Ordinal);
+        private readonly HashSet<long> integers = [];
+        private readonly HashSet<double> convertedIntegers = [];
+        private readonly HashSet<double> floats = [];
+        private readonly List<object?> otherValues = [];
+
+        public bool Contains(object? value)
+        {
+            bool indexed = ExprValue.Classify(value) switch
+            {
+                ExprValueKind.String => strings.Contains((string)value!),
+                ExprValueKind.SignedInteger or ExprValueKind.UnsignedInteger =>
+                    integers.Contains(ExprValue.ToInt64(value)) || floats.Contains(ExprValue.ToDouble(value)),
+                ExprValueKind.Float => ContainsFloat(ExprValue.ToDouble(value)),
+                _ => false,
+            };
+            return indexed || otherValues.Exists(existing => ExprValue.Equal(existing, value));
+        }
+
+        public void Add(object? value)
+        {
+            switch (ExprValue.Classify(value))
+            {
+                case ExprValueKind.String:
+                    _ = strings.Add((string)value!);
+                    break;
+                case ExprValueKind.SignedInteger or ExprValueKind.UnsignedInteger:
+                    _ = integers.Add(ExprValue.ToInt64(value));
+                    _ = convertedIntegers.Add(ExprValue.ToDouble(value));
+                    break;
+                case ExprValueKind.Float:
+                    double number = ExprValue.ToDouble(value);
+                    if (!double.IsNaN(number))
+                    {
+                        _ = floats.Add(number);
+                    }
+
+                    break;
+                default:
+                    otherValues.Add(value);
+                    break;
+            }
+        }
+
+        private bool ContainsFloat(double number) =>
+            !double.IsNaN(number) && (floats.Contains(number) || convertedIntegers.Contains(number));
+    }
 }

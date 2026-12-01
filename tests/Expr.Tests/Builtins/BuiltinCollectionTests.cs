@@ -227,6 +227,17 @@ public sealed class BuiltinCollectionTests
         Assert.Equal(distinct, Values(Invoke("uniq", (object?)values)));
     }
 
+    [Fact]
+    public void Unique_preserves_mixed_numeric_equality_and_nan_after_indexing()
+    {
+        const long rounded = 9_007_199_254_740_992;
+        object?[] prefix = [.. Enumerable.Range(1, 32).Cast<object>()];
+        object?[] values = [.. prefix, rounded, rounded + 1, (double)rounded, 1D, double.NaN, double.NaN, -0D, 0L];
+        object?[] expected = [.. prefix, rounded, rounded + 1, double.NaN, double.NaN, -0D];
+
+        Assert.Equal(expected, Values(Invoke("uniq", (object?)values)));
+    }
+
     private object? Invoke(string name, params object?[] arguments) => library.Get(name).Invoke(arguments).Value;
 
     private static object?[] Values(object? value) => [.. Assert.IsAssignableFrom<IExprArray>(value)];
