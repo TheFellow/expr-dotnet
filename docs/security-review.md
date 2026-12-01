@@ -141,18 +141,18 @@ assembly.
 
 ## Validation transcript
 
-The final gate uses .NET SDK 11.0.100-preview.7.26381.103 on macOS x64:
+The local release checks used .NET SDK 11.0.100 on macOS arm64:
 
 ```sh
 dotnet restore expr-dotnet.slnx
 dotnet format expr-dotnet.slnx --verify-no-changes --no-restore
 dotnet build expr-dotnet.slnx --configuration Release --no-restore
-dotnet test expr-dotnet.slnx --configuration Release --no-build --no-restore
+dotnet test expr-dotnet.slnx --configuration Release --no-build
 dotnet pack src/Expr/Expr.csproj --configuration Release --no-build \
   --output artifacts/packages
 
 dotnet publish samples/Expr.NativeAot/Expr.NativeAot.csproj \
-  --configuration Release --runtime osx-x64 --self-contained true \
+  --configuration Release --runtime osx-arm64 \
   --output <temporary-directory>
 <temporary-directory>/Expr.NativeAot
 ```
@@ -162,14 +162,12 @@ security tests. The NuGet package contained only its metadata, MIT license,
 README, `net11.0` assembly, and XML documentation; `dotnet list package
 --include-transitive` reported no packages for the production project.
 
-The Native AOT publish produced a 4,974,576-byte Mach-O x64 executable which
+The Native AOT publish produced a 4,786,944-byte Mach-O arm64 executable which
 printed:
 
 ```text
 Expr.NativeAot evaluation passed: 30 instructions, 47 work units, 0 memory units.
 ```
 
-Publish produced no IL2xxx trimming or IL3xxx AOT diagnostics. The preview SDK's
-local linker reported alignment and duplicate debug-map warnings in its bundled
-Native AOT runtime libraries; those are toolchain warnings, not managed
-trimming/AOT findings or Expr package dependencies.
+Publish produced no IL2xxx trimming or IL3xxx AOT diagnostics. The local linker
+reported a duplicate debug-map entry in the bundled Native AOT runtime library.

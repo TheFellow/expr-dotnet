@@ -1,9 +1,9 @@
 # C# 15 migration decisions
 
-Expr targets .NET 11 preview and uses C# 15 preview features only where they
-improve the model without degrading measured performance. Results below were
-recorded on the same Intel Core i5-1038NG7 host and .NET SDK
-`11.0.100-preview.7.26381.103` with BenchmarkDotNet `0.16.0-preview.1`.
+Expr targets .NET 11 and uses C# 15 unions and closed hierarchies where they
+improve the model without degrading measured performance. The original migration
+results below were recorded on the same Intel Core i5-1038NG7 host using .NET
+SDK `11.0.100-preview.7.26381.103` and BenchmarkDotNet `0.16.0-preview.1`.
 
 ## Retained migrations
 
@@ -127,9 +127,22 @@ benchmarks. The raw upstream workload improved from 4.740 us/6,688 B to
 repeated process order (for example `LexSmall` ranged from 501.3 to 525.7 ns
 around a 507.3 ns baseline) while retaining identical allocations.
 
+On .NET SDK `11.0.100`, a BenchmarkDotNet `0.16.0-preview.2` ShortRun on
+Apple M5 Max compared the nullable union pattern in `d22349d` with the GA
+payload access. `WithExpectedType` measured 13.55 ns before and 13.58 ns
+after, with overlapping confidence intervals and 112 B allocated in both
+runs. The `WithOptimization` control measured 13.36 ns and 13.90 ns, also
+with overlapping confidence intervals and 112 B allocated.
+
 ## Analyzer policy
 
 `AnalysisLevel` remains the complete SDK analyzer set as `11.0-all`. Newly
 available correctness and performance findings were fixed. Opt-in IDE restyles
 that are not part of the repository's explicit `.editorconfig` contract remain
 advisory, avoiding an unrelated repository-wide syntax rewrite.
+
+The .NET 11 GA analyzer still misidentifies a case pattern on a nullable union
+as always true. Configuration copies now read the union payload with null
+propagation, which lets the analyzer check the fallback without a suppression.
+BenchmarkDotNet `0.16.0-preview.2` skips assembly weaving when MSBuild skips
+compilation, so `dotnet format` can load the benchmark project after restore.
