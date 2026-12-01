@@ -236,10 +236,15 @@ internal static class ExprBuiltinCollections
                 throw new ExprRuntimeException($"invalid pair length {pair.Count}");
             }
 
-            EnsureMapKey(pair[0]);
+            object? key = pair[0];
+            if (!ExprExecutionOperations.IsValidMapKey(key))
+            {
+                throw new ExprRuntimeException(
+                    $"cannot use {ExprBuiltinValues.TypeNameOf(key)} as a key for fromPairs: type is not comparable");
+            }
 
-            int existing = values.FindIndex(entry => ExprValue.Equal(entry.Key, pair[0]));
-            var entry = new KeyValuePair<object?, object?>(pair[0], pair[1]);
+            int existing = values.FindIndex(entry => ExprValue.Equal(entry.Key, key));
+            var entry = new KeyValuePair<object?, object?>(key, pair[1]);
             if (existing >= 0)
             {
                 values[existing] = entry;

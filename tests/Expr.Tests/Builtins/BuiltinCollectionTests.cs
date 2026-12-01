@@ -174,7 +174,8 @@ public sealed class BuiltinCollectionTests
     {
         object?[] pairs = [new object?[] { new[] { 1, 2 }, "value" }];
 
-        Assert.Throws<ExprRuntimeException>(() => Invoke("fromPairs", (object?)pairs));
+        var error = Assert.Throws<ExprRuntimeException>(() => Invoke("fromPairs", (object?)pairs));
+        Assert.Equal("cannot use Int32[] as a key for fromPairs: type is not comparable", error.Message);
     }
 
     private object? Invoke(string name, params object?[] arguments) => library.Get(name).Invoke(arguments).Value;
