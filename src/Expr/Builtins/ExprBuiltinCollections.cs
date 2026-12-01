@@ -180,7 +180,7 @@ internal static class ExprBuiltinCollections
         long requested = ExprBuiltinValues.RequireInteger(arguments[1], "take");
         if (requested < 0)
         {
-            throw new ExprRuntimeException($"cannot take {requested} elements");
+            throw new ExprRuntimeException($"cannot take negative number of elements (got {requested})");
         }
 
         int count = (int)Math.Min(requested, array.Count);

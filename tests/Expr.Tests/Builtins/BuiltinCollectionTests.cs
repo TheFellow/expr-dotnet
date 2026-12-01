@@ -178,6 +178,13 @@ public sealed class BuiltinCollectionTests
         Assert.Equal("cannot use Int32[] as a key for fromPairs: type is not comparable", error.Message);
     }
 
+    [Fact]
+    public void Take_rejects_negative_counts()
+    {
+        var error = Assert.Throws<ExprRuntimeException>(() => Invoke("take", new[] { 1, 2, 3 }, -1L));
+        Assert.Equal("cannot take negative number of elements (got -1)", error.Message);
+    }
+
     private object? Invoke(string name, params object?[] arguments) => library.Get(name).Invoke(arguments).Value;
 
     private static object?[] Values(object? value) => [.. Assert.IsAssignableFrom<IExprArray>(value)];
