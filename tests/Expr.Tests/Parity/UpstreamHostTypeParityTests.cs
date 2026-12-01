@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Expr.Checking;
 using Expr.Configuration;
 using Expr.Runtime;
@@ -10,6 +11,30 @@ namespace Expr.Tests.Parity;
 /// <summary>Covers nominal and promoted host-type regressions from the pinned Go suite.</summary>
 public sealed class UpstreamHostTypeParityTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Float32_comparisons_round_only_floating_point_literals(bool optimize)
+    {
+        var environment = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["single"] = 12.34F,
+            ["negative"] = -12.34F,
+            ["wide"] = 12.34D,
+            ["values"] = new[] { 12.34F, -12.34F },
+        };
+        var configuration = ExprConfiguration.Default
+            .WithEnvironment(ExprEnvironmentSchema.FromDictionary(environment))
+            .WithOptimization(optimize);
+
+        Assert.Equal(true, ExprEngine.Evaluate(
+            "single == 12.34 && +12.34 <= single && negative == -12.34 && single in [1.0, 12.34] " +
+            "&& -12.34 in values && single != wide",
+            environment,
+            configuration,
+            cancellationToken: TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     public void Issue105_explicit_schema_promotes_unambiguous_nested_members()
     {

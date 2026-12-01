@@ -25,6 +25,7 @@ public sealed class ExprChecker
     private SourceText source = new(string.Empty);
     private ExprCheckDiagnostic? firstDiagnostic;
     private int depth;
+    private bool hasFloat32Comparisons;
 
     /// <summary>Checks a parsed tree and applies configured semantic patchers.</summary>
     /// <remarks>
@@ -89,6 +90,20 @@ public sealed class ExprChecker
             throw new ExprCheckException(state.Diagnostic);
         }
 
+        if (hasFloat32Comparisons)
+        {
+            var rewriter = new Float32LiteralRewriter(state.Model) { MaximumDepth = configuration.MaximumCheckDepth };
+            SyntaxNode replacement = rewriter.Visit(current.Root);
+            if (!ReferenceEquals(replacement, current.Root))
+            {
+                state = Build(new SyntaxTree(replacement, current.Source));
+                if (state.Diagnostic is not null)
+                {
+                    throw new ExprCheckException(state.Diagnostic);
+                }
+            }
+        }
+
         if (validateExpectedType)
         {
             ValidateExpectedResult(state.Model.ResultType);
@@ -132,6 +147,7 @@ public sealed class ExprChecker
         source = tree.Source;
         firstDiagnostic = null;
         depth = 0;
+        hasFloat32Comparisons = false;
         _ = Visit(tree.Root);
         return new CheckState(new ExprSemanticModel(tree, annotations, configuration), firstDiagnostic);
     }
@@ -275,6 +291,7 @@ public sealed class ExprChecker
     {
         ExprTypeDescriptor left = Visit(node.Left);
         ExprTypeDescriptor right = Visit(node.Right);
+        hasFloat32Comparisons |= Float32LiteralRewriter.NeedsRewrite(node, left, right);
         ExprTypeDescriptor? result = node.Operator switch
         {
             "==" or "!=" when ExprTypeRelations.Comparable(left, right) => ExprTypes.Boolean,
