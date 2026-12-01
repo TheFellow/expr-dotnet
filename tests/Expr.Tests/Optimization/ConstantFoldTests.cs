@@ -19,7 +19,7 @@ public sealed class ConstantFoldTests : OptimizerTestBase
 
         var member = Assert.IsType<MemberNode>(result.SyntaxTree.Root);
         var array = Assert.IsType<ConstantNode>(member.Target);
-        Assert.Equal([1L, 2L, 3L], Assert.IsType<System.Collections.ObjectModel.ReadOnlyCollection<object?>>(array.Value));
+        Assert.Equal([1L, 2L, 3L], Assert.IsType<ExprArray>(array.Value));
         Assert.Equal(0, Assert.IsType<IntegerNode>(member.Property).Value);
     }
 
