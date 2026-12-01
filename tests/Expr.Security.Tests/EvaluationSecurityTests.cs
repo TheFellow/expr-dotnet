@@ -102,6 +102,21 @@ public sealed class EvaluationSecurityTests
     }
 
     [Fact]
+    public void Nested_overloaded_builtins_are_checked_without_revisiting_arguments_per_overload()
+    {
+        const int depth = 48;
+        const string prefix = "replace(";
+        const string suffix = ", 'a', 'b', 1)";
+        string source = string.Concat(System.Linq.Enumerable.Repeat(prefix, depth))
+            + "'a'"
+            + string.Concat(System.Linq.Enumerable.Repeat(suffix, depth));
+
+        Assert.Equal("b", ExprEngine.Evaluate(
+            source,
+            cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public void Hostile_collection_is_rejected_by_length_before_indexing_or_enumerating()
     {
         var hostile = new HostileArray(17);
