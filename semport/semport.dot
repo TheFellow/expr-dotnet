@@ -5,7 +5,7 @@ digraph expr_dotnet_semport {
     default_max_retry="2",
     default_fidelity="compact",
     goal="Keep Expr.NET at semantic feature parity with expr-lang/expr, processing exactly one upstream commit at a time in topology-safe oldest-first order. Preserve Expr semantics while producing idiomatic, dependency-minimal C# 15 on .NET 11. Every port must retain a public walkable and patchable AST, pass strict formatting/build/test/pack gates, receive independent semantic review, and end in one local commit. Every deliberate skip or failed port must append an immutable ledger event with a reviewable breadcrumb.",
-    model_stylesheet="* { llm_model: gpt-5.6-terra; llm_provider: openai; } .planner { llm_model: claude-opus-4-8; llm_provider: anthropic; } .implementer { llm_model: gpt-5.6-sol; llm_provider: openai; } .reviewer { llm_model: claude-opus-4-8; llm_provider: anthropic; }"
+    model_stylesheet="* { llm_model: gpt-5.6-terra; llm_provider: openai; } .planner { llm_model: claude-sonnet-5-5; llm_provider: anthropic; } .implementer { llm_model: gpt-5.6-sol; llm_provider: openai; } .reviewer { llm_model: claude-sonnet-5-5; llm_provider: anthropic; }"
   ];
 
   node [
@@ -30,13 +30,10 @@ digraph expr_dotnet_semport {
   ];
 
   Fetch [
-    shape="tab",
+    shape="parallelogram",
     label="1) Discover and select one commit",
-    class="planner",
-    cwd=".",
-    fresh_session="true",
     timeout="10m",
-    prompt="Create .ai if needed. Ensure inspiration/expr exists (clone https://github.com/expr-lang/expr.git there if absent). Run `python3 semport/ledger.py next`. If it prints CAUGHT_UP, run `git -C inspiration/expr fetch origin master`, then `python3 semport/ledger.py discover --upstream inspiration/expr --revision origin/master`. If ledger.tsv changed, validate it, commit only ledger.tsv with message `semport: discover upstream Expr commits`, and do not push. Run `next` again after discovery. Write either its exact event row or the literal CAUGHT_UP to .ai/semport_next.tsv. For an event, write the output of `git -C inspiration/expr show --no-patch --format='%H%n%cI%n%an%n%s' <full-sha>` to .ai/semport_upstream.md. Process no commit in this stage."
+    tool_command="bash .github/scripts/semport_stage.sh fetch"
   ];
 
   CaughtUp [
@@ -83,12 +80,10 @@ digraph expr_dotnet_semport {
   ];
 
   CommitSkip [
-    shape="tab",
+    shape="parallelogram",
     label="4s) Append skip event and commit",
-    cwd=".",
-    fresh_session="true",
-    timeout="10m",
-    prompt="Read the full SHA from .ai/semport_next.tsv. Confirm .ai/semport_skip_review.md starts with APPROVED and the canonical semport/skipped/<full-sha>.md exists. Run `python3 semport/ledger.py transition <full-sha> acknowledged`, then `python3 semport/ledger.py verify --repository .` and `.github/scripts/semport_guard.py`. Stage only semport/ledger.tsv and that breadcrumb. Confirm the staged diff contains one appended terminal event and one evidence file, then commit locally as `semport: acknowledge <12-char-sha> - <upstream subject summary>`. Never push. Remove the semport scratch files under .ai and stop."
+    timeout="2m",
+    tool_command="bash .github/scripts/semport_stage.sh acknowledge"
   ];
 
   FinalizePlan [
@@ -214,23 +209,29 @@ digraph expr_dotnet_semport {
   ];
 
   CommitPort [
-    shape="tab",
+    shape="parallelogram",
     label="7) Append implemented event and commit",
-    cwd=".",
-    fresh_session="true",
     timeout="20m",
     requires_green_build=".github/scripts/semport_validate.sh",
-    prompt="Read the selected full SHA, approved review, and upstream subject. Ensure the worktree contains only the reviewed implementation scope. Run `python3 semport/ledger.py transition <full-sha> implemented`, `python3 semport/ledger.py verify --repository .`, and `.github/scripts/semport_guard.py`. Stage the complete reviewed port plus semport/ledger.tsv, but never .ai or inspiration. Inspect the staged diff and confirm it contains exactly this upstream semantic port and one appended terminal event. Commit locally as `semport: implement <12-char-sha> - <brief subject>`, with a body summarizing semantics and tests. Never push. Remove semport scratch files under .ai and stop."
+    tool_command="bash .github/scripts/semport_stage.sh implement"
   ];
 
-  Wedge [
+  PrepareWedge [
     shape="tab",
-    label="Wedge with recoverable evidence",
+    label="Draft wedge evidence",
+    class="reviewer",
     cwd=".",
     fidelity="full",
     fresh_session="true",
     timeout="15m",
-    prompt="The port could not satisfy the scope, validation, or review gates. Read the selected full SHA and the available plan, validation, and review artifacts. If `.github/scripts/semport_scope.sh` fails, record its output before stashing. Preserve ALL failed implementation changes with `git stash push --include-untracked -m \"semport wedge <full-sha>\"`; verify the worktree is clean and record the exact stash reference. Create semport/wedged/<full-sha>.md using semport/wedged/README.md, including upstream metadata, attempted semantics, exact failures, affected files/tests, stash reference, and recovery plan. Run `python3 semport/ledger.py transition <full-sha> wedged`, verify the ledger and guard, stage only the breadcrumb and ledger, inspect the staged diff, and commit locally as `semport: wedge <12-char-sha> - port needs intervention`. Never push or drop the stash. Remove semport scratch files under .ai and stop."
+    prompt="The port could not satisfy the scope, validation, or review gates. Read the selected SHA, available plan, validation, and review artifacts, and current diff. Write .ai/semport_wedge.md with the attempted semantics, exact failures, affected files and tests, and a concrete recovery plan as described in semport/wedged/README.md. If `.github/scripts/semport_scope.sh` fails, include its output. The next stage records the upstream metadata and stash. Do not change tracked files."
+  ];
+
+  Wedge [
+    shape="parallelogram",
+    label="Wedge with recoverable evidence",
+    timeout="2m",
+    tool_command="bash .github/scripts/semport_stage.sh wedge"
   ];
 
   Start -> Preflight;
@@ -250,25 +251,26 @@ digraph expr_dotnet_semport {
   FinalizePlan -> Implement;
   Implement -> ScopeCheck;
   ScopeCheck -> Validate [condition="outcome=success"];
-  ScopeCheck -> Wedge [condition="outcome=fail"];
+  ScopeCheck -> PrepareWedge [condition="outcome=fail"];
   Validate -> Review [condition="outcome=success"];
   Validate -> FixValidation [condition="outcome=fail"];
   FixValidation -> ScopeCheckValidationFix;
   ScopeCheckValidationFix -> Revalidate [condition="outcome=success"];
-  ScopeCheckValidationFix -> Wedge [condition="outcome=fail"];
+  ScopeCheckValidationFix -> PrepareWedge [condition="outcome=fail"];
   Revalidate -> Review [condition="outcome=success"];
-  Revalidate -> Wedge [condition="outcome=fail"];
+  Revalidate -> PrepareWedge [condition="outcome=fail"];
   Review -> ReviewApproved;
   ReviewApproved -> CommitPort [condition="outcome=success", label="approved"];
   ReviewApproved -> FixReview [condition="outcome=fail", label="revise"];
   FixReview -> ScopeCheckReviewFix;
   ScopeCheckReviewFix -> ValidateReviewFix [condition="outcome=success"];
-  ScopeCheckReviewFix -> Wedge [condition="outcome=fail"];
+  ScopeCheckReviewFix -> PrepareWedge [condition="outcome=fail"];
   ValidateReviewFix -> FinalReview [condition="outcome=success"];
-  ValidateReviewFix -> Wedge [condition="outcome=fail"];
+  ValidateReviewFix -> PrepareWedge [condition="outcome=fail"];
   FinalReview -> FinalApproved;
   FinalApproved -> CommitPort [condition="outcome=success", label="approved"];
-  FinalApproved -> Wedge [condition="outcome=fail", label="still blocked"];
+  FinalApproved -> PrepareWedge [condition="outcome=fail", label="still blocked"];
+  PrepareWedge -> Wedge;
   CommitPort -> Fetch [loop_restart="true"];
   Wedge -> Fetch [loop_restart="true"];
 }

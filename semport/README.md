@@ -90,7 +90,9 @@ bounded workflow:
    and commit only the breadcrumb and ledger event.
 
 The pipeline never pushes. Inspect its local commits and push them through the
-normal repository workflow. For signed-in operation, sign in with
+normal repository workflow. Shell stages handle upstream network access and
+local Git writes. The signed-in agents do the planning, code changes, and review
+under their provider sandboxes. For signed-in operation, sign in with
 `claude auth login` and `codex login`, then run:
 
 ```sh
