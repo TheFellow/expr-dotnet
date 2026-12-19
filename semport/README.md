@@ -45,7 +45,7 @@ git clone https://github.com/expr-lang/expr.git inspiration/expr
 git -C inspiration/expr fetch origin master
 ```
 
-Common commands:
+The ledger requires Python 3.10 or newer on `PATH`. Common commands:
 
 ```sh
 # Append every previously unseen reachable commit as pending.
@@ -70,29 +70,32 @@ python3 semport/ledger.py status
 
 ## Attractor pipeline
 
-[`semport.dot`](semport.dot) is written for Attractor 0.19. It performs this
+[`semport.dot`](semport.dot) is written for Attractor 0.21. It performs this
 bounded workflow:
 
 1. Require a clean worktree, refresh the ignored upstream clone, append newly
    discovered commits, and select exactly one oldest pending SHA.
 2. Analyze that upstream diff and its tests as either `PORT` or `SKIP`.
 3. Independently review skips before appending an `acknowledged` event.
-4. For ports, produce a concrete C# plan, implement it, and enforce the
-   implementation path boundary.
+4. For ports, produce a concrete C# plan, implement it, and check the
+   implementation path boundary after the initial edit and each repair. A
+   scope violation goes directly to the evidence and stash stage.
 5. Run restore, `dotnet format`, Release build, all tests, and package creation.
 6. Review semantic faithfulness, public walkable/patchable AST behavior,
    C# ergonomics, diagnostics, security, tests, and relevant benchmarks.
 7. Append the terminal event only after approval, verify the ledger, and create
    one local commit corresponding to this one upstream commit.
-8. On a failed retry, preserve work in a named Git stash, append a `wedged`
-   event with evidence, and commit only the breadcrumb and ledger event.
+8. If the scope gate rejects changes or a repair fails validation or review,
+   preserve work in a named Git stash, append a `wedged` event with evidence,
+   and commit only the breadcrumb and ledger event.
 
 The pipeline never pushes. Inspect its local commits and push them through the
-normal repository workflow. Run it with:
+normal repository workflow. For signed-in operation, sign in with
+`claude auth login` and `codex login`, then run:
 
 ```sh
-/Users/ryan/bin/attractor --validate semport/semport.dot
-/Users/ryan/bin/attractor semport/semport.dot
+attractor --validate semport/semport.dot
+attractor semport/semport.dot --provider-auth cli --auto-approve
 ```
 
 Scratch files go under ignored `.ai/`; the clone stays under ignored
