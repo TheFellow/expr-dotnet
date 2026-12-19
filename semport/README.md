@@ -78,9 +78,12 @@ bounded workflow:
 2. Analyze that upstream diff and its tests as either `PORT` or `SKIP`.
 3. Independently review skips before appending an `acknowledged` event.
 4. For ports, produce a concrete C# plan, implement it, and check the
-   implementation path boundary after the initial edit and each repair. A
-   scope violation goes directly to the evidence and stash stage.
+   implementation path boundary after the initial edit and each repair. The
+   scope includes `conformance/`. A scope violation goes directly to the
+   evidence and stash stage.
 5. Run restore, `dotnet format`, Release build, all tests, and package creation.
+   When `conformance/` changes, use Go and Python to validate those changes
+   against the pinned upstream revision.
 6. Review semantic faithfulness, public walkable/patchable AST behavior,
    C# ergonomics, diagnostics, security, tests, and relevant benchmarks.
 7. Append the terminal event only after approval, verify the ledger, and create
@@ -102,6 +105,10 @@ attractor semport/semport.dot --provider-auth cli --auto-approve
 
 Scratch files go under ignored `.ai/`; the clone stays under ignored
 `inspiration/expr/`.
+
+When retrying a pending SHA, an optional patch at
+`.ai/semport_recovery/<full-sha>.patch` gives the implementer a prior attempt to
+review and reuse. The attempt still goes through the regular gates and review.
 
 ## Local and CI integrity checks
 

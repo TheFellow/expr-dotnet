@@ -94,7 +94,7 @@ digraph expr_dotnet_semport {
     fidelity="full",
     fresh_session="true",
     timeout="20m",
-    prompt="Turn .ai/semport_decision.md into .ai/semport_plan_finalized.md. Re-read the relevant upstream source and tests and locate exact C# targets. Specify concrete edits, public AST walking/patching effects, exact semantic acceptance criteria, diagnostics, adversarial cases, corpus fixtures, and benchmark work when the upstream change affects a hot path. State Go-to-C# idiom mappings and the full repository validation contract. Keep scope to this one upstream SHA and do not change tracked files."
+    prompt="Turn .ai/semport_decision.md into .ai/semport_plan_finalized.md. Re-read the relevant upstream source and tests and locate exact C# targets. Specify concrete edits, public AST walking/patching effects, exact semantic acceptance criteria, diagnostics, adversarial cases, corpus fixtures, and benchmark work when the upstream change affects a hot path. State Go-to-C# idiom mappings and the full repository validation contract. Read .github/scripts/semport_scope.sh before choosing paths. Conformance edits must preserve the consistency of the corpus, inventory, and pinned oracle in conformance/scripts/common.py and tools/Expr.Oracle/go.mod. Do not regenerate the pinned inventory from the upstream tip. Keep scope to this one upstream SHA and do not change tracked files."
   ];
 
   Implement [
@@ -105,7 +105,7 @@ digraph expr_dotnet_semport {
     fidelity="full",
     fresh_session="true",
     timeout="40m",
-    prompt="Implement only .ai/semport_plan_finalized.md. Read AGENTS.md and cited upstream implementation/tests first. Use apply_patch. Preserve Expr semantics and C# ergonomics, the dependency-free runtime, public immutable walkable/patchable AST, XML docs, strict analyzer rules, and Native AOT constraints. Add focused semantic and adversarial tests; add or update benchmarks only for performance-relevant behavior. Do not edit ledger or breadcrumb files and do not commit. Write .ai/semport_implementation.md with FIRST LINE exactly `DONE`, then list changed files, test coverage, and any justified platform mapping."
+    prompt="Implement only .ai/semport_plan_finalized.md. Read AGENTS.md and cited upstream implementation/tests first. If .ai/semport_recovery/<selected-full-sha>.patch exists, review it against the current plan and reuse correct work. Use apply_patch for edits. Preserve Expr semantics and C# ergonomics, the dependency-free runtime, public immutable walkable/patchable AST, XML docs, strict analyzer rules, and Native AOT constraints. Add focused semantic and adversarial tests; add or update benchmarks only for performance-relevant behavior. Check the allowed paths with .github/scripts/semport_scope.sh before finishing. Conformance edits must pass validation against the pinned oracle revision. Do not edit ledger or breadcrumb files and do not commit. Write .ai/semport_implementation.md with FIRST LINE exactly `DONE`, then list changed files, test coverage, and any justified platform mapping."
   ];
 
   ScopeCheck [
