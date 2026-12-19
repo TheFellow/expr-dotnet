@@ -166,55 +166,65 @@ internal static class ExprBuiltinSizeCheck
         }
     }
 
-    /// <summary>Counts flatten leaves while limiting every array element visited.</summary>
-    internal static int FlattenSize(IExprArray root, ExprBuiltinOptions options)
+    /// <summary>Counts or appends flatten leaves while bounding every array visit.</summary>
+    internal static int WalkFlatten(object root, ExprBuiltinOptions options, List<object?>? output)
     {
-        long visited = 0;
+        int remaining = options.MaximumAllocation;
         int leaves = 0;
-        long cap = options.MaximumAllocation;
-        var work = new Stack<FlattenSizeFrame>();
-        PushArray(root, 0);
-        while (work.TryPop(out FlattenSizeFrame frame))
+        Stack<FlattenFrame>? parents = null;
+        FlattenFrame frame = Enter(root);
+        while (true)
         {
-            if (frame.Index >= frame.CollectionCount)
+            if (frame.Index == frame.Count)
             {
+                if (parents is null || !parents.TryPop(out frame))
+                {
+                    return leaves;
+                }
+
                 continue;
             }
 
-            object? item = frame.Array[frame.Index];
-            work.Push(frame with { Index = frame.Index + 1 });
-            if (frame.Depth > options.MaximumDepth)
-            {
-                throw new ExprRuntimeException("recursion depth exceeded");
-            }
-
-            visited++;
-            if (visited > cap)
+            if (remaining-- == 0)
             {
                 throw new ExprRuntimeException("memory budget exceeded");
             }
 
-            if (ExprCollections.TryAsArray(item, out IExprArray? nested) && nested is not null)
+            int index = frame.Index++;
+            object? item = frame.Direct is { } direct ? direct[index] : frame.Adapted![index];
+            object? nested = item as object?[];
+            if (nested is null && ExprCollections.TryAsArray(item, out IExprArray? adapted))
             {
-                PushArray(nested, frame.Depth + 1);
+                nested = adapted;
+            }
+
+            if (nested is not null)
+            {
+                parents ??= new Stack<FlattenFrame>();
+                parents.Push(frame);
+                frame = Enter(nested);
             }
             else
             {
                 leaves++;
+                output?.Add(item);
             }
         }
 
-        return leaves;
-
-        void PushArray(IExprArray array, int depth)
+        FlattenFrame Enter(object array)
         {
-            int collectionCount = array.Count;
-            if (collectionCount < 0 || visited + collectionCount > cap)
+            var next = new FlattenFrame(array);
+            if (next.Count < 0 || next.Count > remaining)
             {
                 throw new ExprRuntimeException("memory budget exceeded");
             }
 
-            work.Push(new FlattenSizeFrame(array, collectionCount, 0, depth));
+            if (next.Count != 0 && parents?.Count > options.MaximumDepth)
+            {
+                throw new ExprRuntimeException("recursion depth exceeded");
+            }
+
+            return next;
         }
     }
 
@@ -245,9 +255,18 @@ internal static class ExprBuiltinSizeCheck
             new(JsonSizeFrameKind.Exit, value, null, 0, 0, 0);
     }
 
-    private readonly record struct FlattenSizeFrame(
-        IExprArray Array,
-        int CollectionCount,
-        int Index,
-        int Depth);
+    private struct FlattenFrame
+    {
+        internal FlattenFrame(object array)
+        {
+            Direct = array as object?[];
+            Adapted = array as IExprArray;
+            Count = Direct?.Length ?? Adapted!.Count;
+        }
+
+        internal readonly object?[]? Direct;
+        internal readonly IExprArray? Adapted;
+        internal readonly int Count;
+        internal int Index;
+    }
 }

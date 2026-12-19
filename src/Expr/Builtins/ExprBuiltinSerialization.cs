@@ -21,8 +21,10 @@ internal static class ExprBuiltinSerialization
             maximumDepth,
             new HashSet<object>(ReferenceEqualityComparer.Instance),
             budget);
-        string json = WriteJson(normalized, maximumDepth, new AllocationBudget(options.MaximumAllocation));
-        return new ExprInvocationResult(json, (ulong)Encoding.UTF8.GetByteCount(json));
+        var output = new StringBuilder();
+        var outputBudget = new AllocationBudget(options.MaximumAllocation);
+        WriteJson(normalized, 0, output, outputBudget);
+        return new ExprInvocationResult(output.ToString(), (ulong)outputBudget.Used);
     }
 
     public static ExprInvocationResult FromJson(ReadOnlySpan<object?> arguments, ExprBuiltinOptions options)
@@ -257,88 +259,79 @@ internal static class ExprBuiltinSerialization
         }
     }
 
-    private static string WriteJson(object? value, int maximumDepth, AllocationBudget budget)
+    private static void WriteJson(object? value, int depth, StringBuilder output, AllocationBudget budget)
     {
-        var output = new StringBuilder();
-        var work = new Stack<JsonFrame>();
-        work.Push(JsonFrame.ForValue(value, 0));
-        while (work.TryPop(out JsonFrame frame))
+        // Normalize bounds nesting before this writer receives the value.
+        if (value is object?[] array)
         {
-            if (frame.IsText)
-            {
-                Append(output, frame.Text!, budget);
-                continue;
-            }
-
-            if (frame.Depth > maximumDepth)
-            {
-                throw new ExprRuntimeException("recursion depth exceeded");
-            }
-
-            if (frame.Value is object?[] array)
-            {
-                PushArray(array, frame.Depth, work);
-            }
-            else if (frame.Value is SortedDictionary<string, object?> map)
-            {
-                PushObject(map, frame.Depth, work);
-            }
-            else
-            {
-                AppendScalar(output, frame.Value, budget);
-            }
+            WriteArray(array, depth, output, budget);
         }
-
-        return output.ToString();
+        else if (value is SortedDictionary<string, object?> map)
+        {
+            WriteObject(map, depth, output, budget);
+        }
+        else
+        {
+            AppendScalar(output, value, budget);
+        }
     }
 
-    private static void PushArray(object?[] array, int depth, Stack<JsonFrame> work)
+    private static void WriteArray(object?[] array, int depth, StringBuilder output, AllocationBudget budget)
     {
         if (array.Length == 0)
         {
-            work.Push(JsonFrame.TextValue("[]"));
+            Append(output, "[]", budget);
             return;
         }
 
-        work.Push(JsonFrame.TextValue(string.Concat("\n", Indent(depth), "]")));
-        for (int index = array.Length - 1; index >= 0; index--)
+        Append(output, "[\n", budget);
+        for (int index = 0; index < array.Length; index++)
         {
-            if (index < array.Length - 1)
+            if (index > 0)
             {
-                work.Push(JsonFrame.TextValue(",\n"));
+                Append(output, ",\n", budget);
             }
 
-            work.Push(JsonFrame.ForValue(array[index], depth + 1));
-            work.Push(JsonFrame.TextValue(Indent(depth + 1)));
+            AppendIndent(output, depth + 1, budget);
+            WriteJson(array[index], depth + 1, output, budget);
         }
 
-        work.Push(JsonFrame.TextValue("[\n"));
+        Append(output, "\n", budget);
+        AppendIndent(output, depth, budget);
+        Append(output, "]", budget);
     }
 
-    private static void PushObject(SortedDictionary<string, object?> map, int depth, Stack<JsonFrame> work)
+    private static void WriteObject(
+        SortedDictionary<string, object?> map,
+        int depth,
+        StringBuilder output,
+        AllocationBudget budget)
     {
         if (map.Count == 0)
         {
-            work.Push(JsonFrame.TextValue("{}"));
+            Append(output, "{}", budget);
             return;
         }
 
-        work.Push(JsonFrame.TextValue(string.Concat("\n", Indent(depth), "}")));
-        KeyValuePair<string, object?>[] entries = [.. map];
-        for (int index = entries.Length - 1; index >= 0; index--)
+        Append(output, "{\n", budget);
+        bool first = true;
+        foreach ((string key, object? value) in map)
         {
-            if (index < entries.Length - 1)
+            if (!first)
             {
-                work.Push(JsonFrame.TextValue(",\n"));
+                Append(output, ",\n", budget);
             }
 
-            work.Push(JsonFrame.ForValue(entries[index].Value, depth + 1));
-            work.Push(JsonFrame.TextValue(": "));
-            work.Push(JsonFrame.Quoted(entries[index].Key));
-            work.Push(JsonFrame.TextValue(Indent(depth + 1)));
+            first = false;
+            AppendIndent(output, depth + 1, budget);
+            AppendQuoted(output, key, budget);
+            Append(output, ": ", budget);
+            WriteJson(value, depth + 1, output, budget);
         }
 
-        work.Push(JsonFrame.TextValue("{\n"));
+        Append(output, "\n", budget);
+        AppendIndent(output, depth, budget);
+        Append(output, "}", budget);
     }
 
     private static void AppendScalar(StringBuilder output, object? value, AllocationBudget budget)
@@ -430,7 +423,7 @@ internal static class ExprBuiltinSerialization
 
             if (index > plainStart)
             {
-                Append(output, value[plainStart..index], budget);
+                Append(output, value.AsSpan(plainStart, index - plainStart), budget);
             }
 
             Append(output, escaped, budget);
@@ -439,19 +432,24 @@ internal static class ExprBuiltinSerialization
 
         if (plainStart < value.Length)
         {
-            Append(output, value[plainStart..], budget);
+            Append(output, value.AsSpan(plainStart), budget);
         }
 
         Append(output, "\"", budget);
     }
 
-    private static void Append(StringBuilder output, string value, AllocationBudget budget)
+    private static void Append(StringBuilder output, ReadOnlySpan<char> value, AllocationBudget budget)
     {
         budget.Charge(Encoding.UTF8.GetByteCount(value));
         _ = output.Append(value);
     }
 
-    private static string Indent(int depth) => new(' ', checked(depth * 2));
+    private static void AppendIndent(StringBuilder output, int depth, AllocationBudget budget)
+    {
+        int count = depth * 2;
+        budget.Charge(count);
+        _ = output.Append(' ', count);
+    }
 
     private static DateTimeOffset ToDateTimeOffset(DateTime value) => value.Kind switch
     {
@@ -488,12 +486,4 @@ internal static class ExprBuiltinSerialization
         }
     }
 
-    private readonly record struct JsonFrame(object? Value, string? Text, int Depth, bool IsText)
-    {
-        public static JsonFrame ForValue(object? value, int depth) => new(value, null, depth, false);
-
-        public static JsonFrame TextValue(string text) => new(null, text, 0, true);
-
-        public static JsonFrame Quoted(string text) => new(text, null, 0, false);
-    }
 }

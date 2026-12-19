@@ -108,8 +108,10 @@ public sealed class SharedStructureBudgetTests
         for (int index = 0; index < 250; index++)
         {
             object? value = RandomValue(random, 0);
-            string json = Assert.IsType<string>(roomy.Get("toJSON").Invoke([value]).Value);
+            ExprInvocationResult result = roomy.Get("toJSON").Invoke([value]);
+            string json = Assert.IsType<string>(result.Value);
             int byteLength = Encoding.UTF8.GetByteCount(json);
+            Assert.Equal((ulong)byteLength, result.MemoryCost);
             var exact = new ExprBuiltinLibrary(new ExprBuiltinOptions { MaximumAllocation = byteLength });
 
             Assert.Equal(json, exact.Get("toJSON").Invoke([value]).Value);

@@ -372,51 +372,11 @@ internal static class ExprBuiltinCollections
 
     public static ExprInvocationResult Flatten(ReadOnlySpan<object?> arguments, ExprBuiltinOptions options)
     {
-        IExprArray root = RequireArray(arguments[0], "flatten");
-        int leaves = ExprBuiltinSizeCheck.FlattenSize(root, options);
+        object root = arguments[0] is object?[] direct ? direct : RequireArray(arguments[0], "flatten");
+        int leaves = ExprBuiltinSizeCheck.WalkFlatten(root, options, null);
         var values = new List<object?>(leaves);
-        var pending = new Stack<(object? Value, int Depth)>();
-        long visited = 0;
-        PushArray(root, 0);
-
-        while (pending.TryPop(out (object? Value, int Depth) item))
-        {
-            if (item.Depth > options.MaximumDepth)
-            {
-                throw new ExprRuntimeException("recursion depth exceeded");
-            }
-
-            visited++;
-            if (visited > options.MaximumAllocation)
-            {
-                throw new ExprRuntimeException("memory budget exceeded");
-            }
-
-            if (ExprCollections.TryAsArray(item.Value, out IExprArray? nested) && nested is not null)
-            {
-                PushArray(nested, item.Depth + 1);
-            }
-            else
-            {
-                values.Add(item.Value);
-            }
-        }
-
+        _ = ExprBuiltinSizeCheck.WalkFlatten(root, options, values);
         return Result(new ExprArray(values), values.Count);
-
-        void PushArray(IExprArray array, int depth)
-        {
-            int count = array.Count;
-            if (count < 0 || visited + count > options.MaximumAllocation)
-            {
-                throw new ExprRuntimeException("memory budget exceeded");
-            }
-
-            for (int index = count - 1; index >= 0; index--)
-            {
-                pending.Push((array[index], depth));
-            }
-        }
     }
 
     public static ExprInvocationResult Sort(ReadOnlySpan<object?> arguments, ExprBuiltinOptions options)
