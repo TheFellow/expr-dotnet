@@ -70,7 +70,7 @@ python3 semport/ledger.py status
 
 ## Attractor pipeline
 
-[`semport.dot`](semport.dot) is written for Attractor 0.21. It performs this
+[`semport.dot`](semport.dot) is written for Attractor 0.22. It performs this
 bounded workflow:
 
 1. Require a clean worktree, refresh the ignored upstream clone, append newly
@@ -85,17 +85,19 @@ bounded workflow:
    When `conformance/` changes, use Go and Python to validate those changes
    against the pinned upstream revision.
 6. Review semantic faithfulness, public walkable/patchable AST behavior,
-   C# ergonomics, diagnostics, security, tests, and relevant benchmarks.
+   C# ergonomics, diagnostics, security, and tests. Require matching before-and-after
+   Release benchmarks with no reproducible regression for performance-sensitive changes.
 7. Append the terminal event only after approval, verify the ledger, and create
    one local commit corresponding to this one upstream commit.
 8. If the scope gate rejects changes or a repair fails validation or review,
    preserve work in a named Git stash, append a `wedged` event with evidence,
    and commit only the breadcrumb and ledger event.
+9. Push each terminal commit using the current branch's Git push configuration,
+   then fetch the next pending SHA. The caught-up path also pushes, so a rerun
+   can publish commits left local by a failed push.
 
-The pipeline never pushes. Inspect its local commits and push them through the
-normal repository workflow. Shell stages handle upstream network access and
-local Git writes. The signed-in agents do the planning, code changes, and review
-under their provider sandboxes. For signed-in operation, sign in with
+Shell stages handle upstream network access, Git writes, and pushes. The
+signed-in agents do the planning, code changes, and review. Sign in with
 `claude auth login` and `codex login`, then run:
 
 ```sh
@@ -135,7 +137,6 @@ commit gate. It deliberately strengthens several mechanics:
 - wedge changes are preserved in a recoverable stash instead of being erased
   with `git reset --hard` and `git clean`;
 - discovered commits are checkpointed before implementation begins;
-- every port runs the repository's complete format/build/test/pack contract;
-- the pipeline creates local commits but does not autonomously push them; and
+- every port runs the repository's complete format/build/test/pack contract; and
 - integrity tests and a dedicated CI guard exercise ledger invariants and
   byte-for-byte append-only history.

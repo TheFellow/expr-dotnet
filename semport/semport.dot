@@ -4,7 +4,7 @@ digraph expr_dotnet_semport {
     rankdir="LR",
     default_max_retry="2",
     default_fidelity="compact",
-    goal="Keep Expr.NET at semantic feature parity with expr-lang/expr, processing exactly one upstream commit at a time in topology-safe oldest-first order. Preserve Expr semantics while producing idiomatic, dependency-minimal C# 15 on .NET 11. Every port must retain a public walkable and patchable AST, pass strict formatting/build/test/pack gates, receive independent semantic review, and end in one local commit. Every deliberate skip or failed port must append an immutable ledger event with a reviewable breadcrumb.",
+    goal="Keep Expr.NET at semantic feature parity with expr-lang/expr, processing exactly one upstream commit at a time in topology-safe oldest-first order. Preserve Expr semantics while producing idiomatic, dependency-minimal C# 15 on .NET 11. Every port must retain a public walkable and patchable AST, pass strict formatting/build/test/pack gates, receive independent semantic review, and end in one pushed commit. Every deliberate skip or failed port must append an immutable ledger event with a reviewable breadcrumb.",
     model_stylesheet="* { llm_model: gpt-5.6-terra; llm_provider: openai; } .planner { llm_model: claude-sonnet-5-5; llm_provider: anthropic; } .implementer { llm_model: gpt-5.6-sol; llm_provider: openai; } .reviewer { llm_model: claude-sonnet-5-5; llm_provider: anthropic; }"
   ];
 
@@ -155,7 +155,7 @@ digraph expr_dotnet_semport {
     fidelity="full",
     fresh_session="true",
     timeout="20m",
-    prompt="Review the uncommitted port independently against the selected upstream SHA, its implementation, and tests. Read the finalized plan, validation report, `git diff`, and all changed files. Check semantic parity (including errors and edge cases), public AST walk/patch ergonomics, thread safety, culture, overflow, reflection/AOT, bounded execution and regex safety, dependency purity, diagnostics, tests, and benchmarks when relevant. Write .ai/semport_review.md with FIRST LINE exactly `APPROVED` or `REVISE`. APPROVED requires concrete evidence and no material concern. REVISE must give actionable file/line findings ordered by severity. Do not modify tracked files, ledger, or breadcrumbs."
+    prompt="Review the uncommitted port independently against the selected upstream SHA, its implementation, and tests. Read the finalized plan, validation report, implementation notes, `git diff`, and all changed files. Check semantic parity (including errors and edge cases), public AST walk/patch ergonomics, thread safety, culture, overflow, reflection/AOT, bounded execution and regex safety, dependency purity, diagnostics, tests. For performance-sensitive changes, require a before-and-after Release benchmark comparison with matching workloads and no reproducible regression. Write .ai/semport_review.md with FIRST LINE exactly `APPROVED` or `REVISE`. APPROVED requires concrete evidence and no material concern. REVISE must give actionable file/line findings ordered by severity. Do not modify tracked files, ledger, or breadcrumbs."
   ];
 
   ReviewApproved [
@@ -173,7 +173,7 @@ digraph expr_dotnet_semport {
     fidelity="full",
     fresh_session="true",
     timeout="25m",
-    prompt="Read .ai/semport_review.md and resolve every material finding while preserving the one-SHA scope. Add missing regression/adversarial tests. Do not touch stewardship files, run the complete validation contract, or commit; subsequent stages measure and independently re-review the result."
+    prompt="Read .ai/semport_review.md and resolve every material finding while preserving the one-SHA scope. Add missing regression/adversarial tests. Repeat affected benchmark comparisons and update .ai/semport_implementation.md when a repair changes performance-sensitive code. Do not touch stewardship files, run the complete validation contract, or commit; subsequent stages measure and independently re-review the result."
   ];
 
   ScopeCheckReviewFix [
@@ -198,7 +198,7 @@ digraph expr_dotnet_semport {
     fidelity="full",
     fresh_session="true",
     timeout="20m",
-    prompt="Re-review the corrected diff against the selected upstream SHA and prior findings. Confirm the green validation report and that each material finding is resolved without semantic regression or scope creep. Write .ai/semport_final_review.md with FIRST LINE exactly `APPROVED` or `WEDGE`, followed by evidence. Do not change tracked files."
+    prompt="Re-review the corrected diff against the selected upstream SHA and prior findings. Confirm the green validation report and that each material finding is resolved without semantic regression or scope creep. Verify updated benchmark evidence when the repair changes performance-sensitive code. Write .ai/semport_final_review.md with FIRST LINE exactly `APPROVED` or `WEDGE`, followed by evidence. Do not change tracked files."
   ];
 
   FinalApproved [
@@ -234,20 +234,37 @@ digraph expr_dotnet_semport {
     tool_command="bash .github/scripts/semport_stage.sh wedge"
   ];
 
+  Push [
+    shape="parallelogram",
+    label="Push committed semport changes",
+    timeout="2m",
+    max_retries="0",
+    tool_command="git push"
+  ];
+
+  PushCaughtUp [
+    shape="parallelogram",
+    label="Push any remaining local commits",
+    timeout="2m",
+    max_retries="0",
+    tool_command="git push"
+  ];
+
   Start -> Preflight;
   Preflight -> CheckPython [condition="outcome=success"];
   Preflight -> Exit [condition="outcome=fail", label="dirty — stop"];
   CheckPython -> Fetch;
   Fetch -> CaughtUp;
-  CaughtUp -> Exit [condition="outcome=success", label="caught up"];
+  CaughtUp -> PushCaughtUp [condition="outcome=success", label="caught up"];
   CaughtUp -> Analyze [condition="outcome=fail", label="one pending commit"];
+  PushCaughtUp -> Exit;
   Analyze -> IsPort;
   IsPort -> FinalizePlan [condition="outcome=success", label="port"];
   IsPort -> ReviewSkip [condition="outcome=fail", label="proposed skip"];
   ReviewSkip -> SkipApproved;
   SkipApproved -> CommitSkip [condition="outcome=success", label="approved skip"];
   SkipApproved -> Implement [condition="outcome=fail", label="reclassified port"];
-  CommitSkip -> Fetch [loop_restart="true"];
+  CommitSkip -> Push;
   FinalizePlan -> Implement;
   Implement -> ScopeCheck;
   ScopeCheck -> Validate [condition="outcome=success"];
@@ -271,6 +288,7 @@ digraph expr_dotnet_semport {
   FinalApproved -> CommitPort [condition="outcome=success", label="approved"];
   FinalApproved -> PrepareWedge [condition="outcome=fail", label="still blocked"];
   PrepareWedge -> Wedge;
-  CommitPort -> Fetch [loop_restart="true"];
-  Wedge -> Fetch [loop_restart="true"];
+  CommitPort -> Push;
+  Wedge -> Push;
+  Push -> Fetch [loop_restart="true"];
 }
