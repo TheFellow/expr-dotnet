@@ -87,7 +87,7 @@ generated-expression properties, and pinned upstream differential cases.
 | Host mutation | Closed within the interpreter | There is no assignment syntax and Expr-owned syntax/collection values snapshot constructor input. Generic read-only adapters are live views, so mutation and synchronization of the underlying host object remain host responsibilities. |
 | Ambient-state surprises | Closed with documented inputs | Numeric conversion is invariant and string rules are ordinal. Clock and timezone are injectable; using the system clock or local mutable host state is an explicit host choice. |
 | Numeric edge cases | Closed | Overflow, NaN/infinity, divide/modulo-by-zero, shifts, range sizing, and host conversions have direct or differential coverage. |
-| Serialization amplification | Closed | JSON depth, input, materialization, and UTF-8 output are budgeted; cycles and non-finite values are rejected; arbitrary CLR objects and reflection metadata are not materialized. |
+| Serialization amplification | Closed | `toJSON` and `string` pre-check a lower bound of encoded output, while `flatten` charges every visited element, including nested arrays. Shared-reference trees are therefore rejected before encoding or result materialization. JSON depth, input, materialization, and UTF-8 output remain budgeted; cycles and non-finite values are rejected; arbitrary CLR objects and reflection metadata are not materialized. |
 | Error disclosure | Closed | Source diagnostics include the expression and location, but runtime values use safe primitive formatting or type-only placeholders. Adversarial `ToString()` regressions cover evaluation and disassembly. |
 | Concurrency corruption | Closed within documented ownership | Compiled programs, configurations, schemas, and metadata are immutable; VM stacks and counters are per invocation. Environment and callback thread safety belongs to the host. |
 | Malformed bytecode | Closed at the public evaluator | The evaluator validates all 84 opcode forms and rejects malformed metadata/control state deterministically. The security contract still treats programs as same-version compiler products, not an interchange format. |
@@ -128,6 +128,10 @@ assembly.
 - Work and memory budgets are deterministic interpreter accounting, not OS-level
   CPU or heap quotas. Applications needing containment against trusted-host bugs
   should add process isolation and request deadlines.
+- `toJSON` and `flatten` cap their pre-walks with the built-in
+  `MaximumAllocation`. When a VM memory budget is smaller, the VM charges the
+  result after invocation, so work before that charge is bounded by
+  `MaximumAllocation` rather than by the smaller remaining VM budget.
 - Read-only CLR adapters do not snapshot their source. Concurrent host mutation
   can change results or surface host collection exceptions.
 - Reflection-backed schema/type-discovery APIs depend on metadata preservation

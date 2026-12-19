@@ -33,7 +33,7 @@ in the repository [`SECURITY.md`](../SECURITY.md).
 | Host mutation | Member access is read-only; no assignment syntax; collection results are newly owned or read-only views; document any custom function side effects as host behavior |
 | Ambient-state surprises | Ordinal string rules where Expr requires them, invariant numeric conversion, explicit timezone, injectable clock where determinism matters |
 | Numeric edge cases | Checked host conversions, defined divide/modulo-by-zero behavior, NaN/infinity corpus, range-size validation before allocation |
-| Serialization amplification | Explicit JSON depth and budget accounting; no polymorphic host-type materialization; recursion and output-size tests |
+| Serialization amplification | Explicit JSON depth and budget accounting, including shared-reference tree amplification; no polymorphic host-type materialization; recursion and output-size tests |
 | Error disclosure | Diagnostics include expression source locations but never dump arbitrary environment objects, delegate targets, or private reflection details |
 | Concurrency corruption | Immutable compiled programs and metadata; all evaluation stacks, counters, cancellation, and temporary state are per invocation |
 

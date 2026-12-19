@@ -13,6 +13,7 @@ internal static class ExprBuiltinSerialization
     public static ExprInvocationResult ToJson(ReadOnlySpan<object?> arguments, ExprBuiltinOptions options)
     {
         int maximumDepth = Math.Min(options.MaximumDepth, 256);
+        ExprBuiltinSizeCheck.EnsureJsonWithinBudget(arguments[0], options);
         var budget = new AllocationBudget(options.MaximumAllocation);
         object? normalized = Normalize(
             arguments[0],

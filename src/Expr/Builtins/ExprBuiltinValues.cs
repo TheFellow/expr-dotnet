@@ -463,7 +463,7 @@ internal static class ExprBuiltinValues
             length = checked(length + amount);
             if (length > maximumLength)
             {
-                throw new ExprRuntimeException($"string formatting exceeds maximum length of {maximumLength}");
+                throw new ExprRuntimeException("memory budget exceeded");
             }
         }
     }
@@ -472,7 +472,7 @@ internal static class ExprBuiltinValues
     {
         if (value.Length > maximumLength - builder.Length)
         {
-            throw new ExprRuntimeException($"string formatting exceeds maximum length of {maximumLength}");
+            throw new ExprRuntimeException("memory budget exceeded");
         }
 
         _ = builder.Append(value);

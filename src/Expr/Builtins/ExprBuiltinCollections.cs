@@ -373,12 +373,11 @@ internal static class ExprBuiltinCollections
     public static ExprInvocationResult Flatten(ReadOnlySpan<object?> arguments, ExprBuiltinOptions options)
     {
         IExprArray root = RequireArray(arguments[0], "flatten");
-        var values = new List<object?>();
+        int leaves = ExprBuiltinSizeCheck.FlattenSize(root, options);
+        var values = new List<object?>(leaves);
         var pending = new Stack<(object? Value, int Depth)>();
-        for (int index = root.Count - 1; index >= 0; index--)
-        {
-            pending.Push((root[index], 0));
-        }
+        long visited = 0;
+        PushArray(root, 0);
 
         while (pending.TryPop(out (object? Value, int Depth) item))
         {
@@ -387,21 +386,37 @@ internal static class ExprBuiltinCollections
                 throw new ExprRuntimeException("recursion depth exceeded");
             }
 
+            visited++;
+            if (visited > options.MaximumAllocation)
+            {
+                throw new ExprRuntimeException("memory budget exceeded");
+            }
+
             if (ExprCollections.TryAsArray(item.Value, out IExprArray? nested) && nested is not null)
             {
-                for (int index = nested.Count - 1; index >= 0; index--)
-                {
-                    pending.Push((nested[index], item.Depth + 1));
-                }
+                PushArray(nested, item.Depth + 1);
             }
             else
             {
-                EnsureAllocation(values.Count + 1, options);
                 values.Add(item.Value);
             }
         }
 
         return Result(new ExprArray(values), values.Count);
+
+        void PushArray(IExprArray array, int depth)
+        {
+            int count = array.Count;
+            if (count < 0 || visited + count > options.MaximumAllocation)
+            {
+                throw new ExprRuntimeException("memory budget exceeded");
+            }
+
+            for (int index = count - 1; index >= 0; index--)
+            {
+                pending.Push((array[index], depth));
+            }
+        }
     }
 
     public static ExprInvocationResult Sort(ReadOnlySpan<object?> arguments, ExprBuiltinOptions options)
